@@ -119,6 +119,11 @@ export function enqueuePlatformStreamScheduled(user, content) {
     source: 'streamautomator',
   }).catch(() => {});
 
+  // Fire-and-forget Hub widget counts (stream.summary).
+  import('./streamHubSummary.js')
+    .then((m) => m.emitStreamHubSummary(user))
+    .catch(() => {});
+
   runAutomationForTrigger(user, 'stream.scheduled', { content, payload }).catch((err) => {
     logger.warn('Automation stream.scheduled failed', { error: err.message, userId: user?.id });
   });
