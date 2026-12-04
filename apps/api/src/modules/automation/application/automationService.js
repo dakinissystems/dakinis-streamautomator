@@ -11,8 +11,20 @@ import {
   isAutomationStreamReadEnabled,
 } from '../../../lib/automationStreamSync.js';
 import { publishPlatformOutbox } from '../../../lib/platformOutbox.js';
+import User from '../../users/infrastructure/User.model.js';
 
 const TRIGGER_TYPES = ['stream.started', 'stream.scheduled', 'stream.ended'];
+
+async function refreshHubStreamSummary(userId) {
+  try {
+    const user = await User.findByPk(userId);
+    if (!user) return;
+    const { emitStreamHubSummary } = await import('../../../services/streamHubSummary.js');
+    await emitStreamHubSummary(user);
+  } catch {
+    /* best-effort Hub feed */
+  }
+}
 
 export function listTriggerTypes() {
   return TRIGGER_TYPES;
@@ -44,6 +56,7 @@ export async function createRule(userId, input) {
     actions: Array.isArray(input.actions) ? input.actions : [],
   });
   await syncAutomationRuleToStream(rule, 'stream.automation.created');
+  refreshHubStreamSummary(userId).catch(() => {});
   return rule;
 }
 
@@ -68,6 +81,7 @@ export async function updateRule(userId, ruleId, patch) {
   if (patch.actions !== undefined) rule.actions = Array.isArray(patch.actions) ? patch.actions : [];
   await rule.save();
   await syncAutomationRuleToStream(rule, 'stream.automation.updated');
+  refreshHubStreamSummary(userId).catch(() => {});
   return rule;
 }
 
@@ -87,6 +101,7 @@ export async function deleteRule(userId, ruleId) {
           eventType: 'stream.automation.deleted',
           payload: { streamId: streamRef.id, legacyId: null },
         });
+        refreshHubStreamSummary(userId).catch(() => {});
         return;
       }
     }
@@ -96,6 +111,7 @@ export async function deleteRule(userId, ruleId) {
   if (rule) {
     await AutomationRule.destroy({ where: { id: legacyId, userId } });
     await syncAutomationRuleDeleteToStream(legacyId);
+    refreshHubStreamSummary(userId).catch(() => {});
     return;
   }
 
@@ -106,6 +122,7 @@ export async function deleteRule(userId, ruleId) {
       if (streamRow) {
         await repository.deleteByLegacyId(legacyId);
         await syncAutomationRuleDeleteToStream(legacyId);
+        refreshHubStreamSummary(userId).catch(() => {});
         return;
       }
     }
