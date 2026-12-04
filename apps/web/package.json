@@ -29,9 +29,10 @@
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.5.2",
     "react-joyride": "^2.9.3",
-    "react-router-dom": "^6.8.0",
+    "react-router-dom": "^7.18.7",
     "recharts": "^3.7.0",
-    "serve-handler": "^6.1.7"
+    "serve-handler": "^6.1.7",
+    "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.4.1",
@@ -41,18 +42,16 @@
     "vite": "^6.4.6",
     "vitest": "^4.1.10"
   },
-  "optionalDependencies": {
-    "socket.io-client": "^4.8.3"
-  },
   "overrides": {
     "follow-redirects": "1.16.3",
     "form-data@4": "4.0.6",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.8",
     "browserslist": "4.29.5",
     "undici": "7.30.2",
-    "ws": "8.22.2",
+    "ws": "8.23.1",
+    "cross-spawn": "7.1.2",
     "socket.io-parser": "4.2.7",
     "source-map-js": "1.2.2"
   }

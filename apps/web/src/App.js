@@ -542,7 +542,7 @@ const App = () => (
   <LanguageProvider>
     <AuthProvider>
       <StreamModeProvider>
-        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Router>
           <AppContent />
         </Router>
       </StreamModeProvider>
