@@ -82,7 +82,7 @@
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.8",
     "ws": "8.23.1",
-    "engine.io": "6.6.11",
+    "engine.io": "6.6.13",
     "socket.io-parser": "4.2.7",
     "ip-address": "10.7.6",
     "zod@4": "4.6.7"
