@@ -18,7 +18,7 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # Lockfile is npm 11 / lockfileVersion 3; Node 20's npm 10 fails `npm ci` sync checks.
           node-version: 22
@@ -45,7 +45,7 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # npm bundled with Node 20 hits arborist edgesOut crash on this tree;
           # npm >= 11.6.0 has the peer-edge guard (npm/cli#8448).
