@@ -36,6 +36,9 @@ jobs:
         run: CI=true npm test -- --watchAll=false --passWithNoTests
 
   backend-architecture-and-smoke:
+    # Dependabot's token gets 403 read_package on @dakinissystems/*.
+    # Those PRs do not touch the API (it still has no lockfile). The web job still audits and tests.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read

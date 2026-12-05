@@ -192,6 +192,13 @@ html.dark body {
   color: #f9fafb;
 }
 
+html.dakinis-overlay-shell,
+html.dakinis-overlay-shell body,
+html.dark.dakinis-overlay-shell body {
+  background: transparent;
+  background-color: transparent;
+}
+
 html.dark .bg-white {
   background-color: #1f2937;
 }
