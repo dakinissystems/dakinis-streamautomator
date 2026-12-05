@@ -81,7 +81,7 @@
     "follow-redirects": "1.16.3",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.8",
-    "ws": "8.22.2",
+    "ws": "8.23.1",
     "engine.io": "6.6.11",
     "socket.io-parser": "4.2.7",
     "ip-address": "10.7.6",
