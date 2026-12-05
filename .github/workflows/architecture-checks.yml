@@ -27,6 +27,8 @@ jobs:
       - name: Ensure npm with lockfile v3 support
         run: npm install -g npm@11.6.2
       - run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
       - run: npm run check:architecture
       - name: Production build
         run: CI=true npm run build
@@ -67,6 +69,8 @@ jobs:
             exit "${install_rc}"
           fi
       - run: npm run check:architecture
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run smoke:baseline
       - name: Unit tests
         run: npm test -- --run
