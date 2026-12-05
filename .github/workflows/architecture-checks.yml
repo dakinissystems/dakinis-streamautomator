@@ -17,7 +17,7 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           # Lockfile is npm 11 / lockfileVersion 3; Node 20's npm 10 fails `npm ci` sync checks.
@@ -44,7 +44,7 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           # npm bundled with Node 20 hits arborist edgesOut crash on this tree;
