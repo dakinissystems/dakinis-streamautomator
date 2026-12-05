@@ -32,10 +32,11 @@ function humanizeMissingKey(key) {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-function applyParams(value, params) {
+export function applyParams(value, params) {
   if (typeof value !== 'string' || !params || Object.keys(params).length === 0) return value;
-  return value.replace(/\{(\w+)\}/g, (match, paramKey) => {
-    return params[paramKey] !== undefined ? params[paramKey] : match;
+  return value.replace(/\{\{(\w+)\}\}|\{(\w+)\}/g, (match, doubleKey, singleKey) => {
+    const paramKey = doubleKey || singleKey;
+    return params[paramKey] !== undefined ? String(params[paramKey]) : match;
   });
 }
 
