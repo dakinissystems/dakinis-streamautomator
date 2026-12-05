@@ -104,7 +104,9 @@
     "linkTwitchFailed": "Error al vincular Twitch",
     "linkTwitterFailed": "Error al vincular X (Twitter)",
     "authDataError": "Error al procesar la autenticación.",
-    "completingAuth": "Completando autenticación..."
+    "completingAuth": "Completando autenticación...",
+    "hubSsoMissingToken": "No llegó el código de sesión desde Dakinis Hub.",
+    "hubSsoLoading": "Entrando con tu cuenta de Dakinis…"
   },
   "landing": {
     "heroTitle": "Que tus viewers no se pierdan ningún stream.",

@@ -17,9 +17,9 @@ import { apiClient } from './shared/api/client';
 import { devCatchLog } from './utils/devCatchLog';
 import AppFooter from './components/AppFooter';
 import CommandPalette, { useCommandPaletteShortcut } from './components/CommandPalette';
+import { dakinisMinimalShell, dakinisOverlayShell } from './lib/appShell';
 
 const PUBLIC_PAGES_WITH_OWN_FOOTER = ['/', '/pricing', '/privacy', '/terms', '/legal-notice', '/aviso-legal', '/faq'];
-const MINIMAL_SHELL_PATHS = ['/login', '/auth/callback', '/auth/hub-sso'];
 
 function getSidebarLinkClasses(active) {
   return `block px-3 py-2 rounded font-medium transition-colors ${
@@ -401,7 +401,8 @@ function AppContent() {
   const { t } = useLanguage();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const minimalShell = MINIMAL_SHELL_PATHS.includes(location.pathname);
+  const minimalShell = dakinisMinimalShell(location.pathname);
+  const overlayShell = dakinisOverlayShell(location.pathname);
   const showAppShell = user && !minimalShell;
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
   const [adminUnreadMessageCount, setAdminUnreadMessageCount] = useState(0);
@@ -409,8 +410,13 @@ function AppContent() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   useCommandPaletteShortcut(() => {
-    if (user) setCommandPaletteOpen(true);
+    if (user && !dakinisMinimalShell(location.pathname)) setCommandPaletteOpen(true);
   });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dakinis-overlay-shell', overlayShell);
+    return () => document.documentElement.classList.remove('dakinis-overlay-shell');
+  }, [overlayShell]);
   // Admin: fetch unread support message count and feature flags for sidebar
   useEffect(() => {
     if (!user?.isAdmin || !token) {
@@ -501,8 +507,10 @@ function AppContent() {
   return (
     <>
       <Toaster position="top-right" />
-      <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
-      <div className="dakinis-shell dakinis-shell--stack flex flex-col min-h-screen bg-gray-50 dark:bg-gray-900 min-w-0 dark:bg-surface-0 text-gray-900 dark:text-gray-100">
+      {!overlayShell && (
+        <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
+      )}
+      <div className={`dakinis-shell dakinis-shell--stack flex flex-col min-h-screen min-w-0 text-gray-900 dark:text-gray-100 ${overlayShell ? 'bg-transparent' : 'bg-gray-50 dark:bg-gray-900 dark:bg-surface-0'}`}>
         <div className="flex flex-1 min-w-0">
           {showAppShell && (
             <Sidebar

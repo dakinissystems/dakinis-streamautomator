@@ -104,7 +104,9 @@
     "linkTwitchFailed": "Failed to link Twitch",
     "linkTwitterFailed": "Failed to link X (Twitter)",
     "authDataError": "Error processing authentication. Please try again.",
-    "completingAuth": "Completing authentication..."
+    "completingAuth": "Completing authentication...",
+    "hubSsoMissingToken": "No session code received from Dakinis Hub.",
+    "hubSsoLoading": "Signing in with your Dakinis account…"
   },
   "landing": {
     "heroTitle": "Turn your stream schedule into automatic promotion.",
