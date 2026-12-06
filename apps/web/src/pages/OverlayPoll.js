@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
+import { OVERLAY_MISSING_KEY_HINT } from '../lib/overlayMissingKey';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
@@ -24,7 +25,7 @@ export default function OverlayPoll() {
 
   useEffect(() => {
     if (!key) {
-      setError('Missing ?key=API_KEY in URL');
+      setError(OVERLAY_MISSING_KEY_HINT);
       return undefined;
     }
 

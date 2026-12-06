@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
+import { OVERLAY_MISSING_KEY_HINT } from '../lib/overlayMissingKey';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 const WHEEL_SIZE = 520;
@@ -90,7 +91,7 @@ export default function OverlayRoulette() {
 
   useEffect(() => {
     if (!key) {
-      setError('Missing ?key=API_KEY in URL');
+      setError(OVERLAY_MISSING_KEY_HINT);
       return;
     }
 
@@ -160,7 +161,7 @@ export default function OverlayRoulette() {
     return (
       <div style={{ background: 'transparent' }} className="w-full min-h-screen flex items-center justify-center">
         <div className="rounded-xl px-6 py-4 bg-black/80 text-white text-center">
-          {error || 'Add ?key=API_KEY to the URL (from Settings → Bots).'}
+          {error || OVERLAY_MISSING_KEY_HINT}
         </div>
       </div>
     );

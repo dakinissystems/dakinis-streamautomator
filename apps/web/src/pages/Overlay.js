@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { devCatchLog } from '../utils/devCatchLog';
 import { useExternalPoll } from '../hooks/useExternalPoll';
+import { OVERLAY_MISSING_KEY_HINT } from '../lib/overlayMissingKey';
 
 const OVERLAY_API_BASE = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
 
@@ -99,7 +100,8 @@ export default function Overlay() {
   const cacheKey = config && key ? `overlay-${type}-${key}` : null;
 
   const fetcher = useMemo(() => {
-    if (!cacheKey || !config) return async () => ({ main: 'Missing ?key=API_KEY in URL', sub: '' });
+    if (!key) return async () => ({ main: OVERLAY_MISSING_KEY_HINT, sub: '' });
+    if (!config) return async () => ({ main: 'Unknown overlay type.', sub: '' });
     return async () => {
       try {
         return await fetchOverlayData(type, key, config);
@@ -113,7 +115,14 @@ export default function Overlay() {
   const poll = useExternalPoll(cacheKey || 'overlay-idle', fetcher, config?.interval ?? 0);
   const data = poll.status === 'ready' && poll.data
     ? poll.data
-    : { main: !config ? (key ? 'Unknown overlay type.' : 'Missing ?key=API_KEY in URL') : 'Loading...', sub: '' };
+    : {
+        main: !key
+          ? OVERLAY_MISSING_KEY_HINT
+          : !config
+            ? 'Unknown overlay type.'
+            : 'Loading...',
+        sub: '',
+      };
 
   const isPop = config?.layout === 'pop';
   const [visible, setVisible] = useState(type !== 'suggestions');
