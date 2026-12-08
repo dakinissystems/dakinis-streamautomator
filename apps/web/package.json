@@ -30,7 +30,7 @@
     "react-hot-toast": "^2.6.1",
     "react-joyride": "^2.9.3",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.7.0",
+    "recharts": "^3.11.3",
     "serve-handler": "^6.1.8",
     "socket.io-client": "^4.8.3"
   },
