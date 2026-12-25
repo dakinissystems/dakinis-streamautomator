@@ -51,6 +51,24 @@ describe('retryFailedPublication destination guard', () => {
     expect(enqueuePublication).not.toHaveBeenCalled();
   });
 
+  it('returns 409 and does not enqueue when Kick is not linked', async () => {
+    ContentPlatform.findAll.mockResolvedValue([
+      {
+        id: 11,
+        platform: 'kick',
+        status: CONTENT_PLATFORM_STATUS.FAILED,
+        save: vi.fn(),
+      },
+    ]);
+    Integration.findOne.mockResolvedValue(null);
+
+    await expect(retryFailedPublication(41, 7)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/Kick not linked/),
+    });
+    expect(enqueuePublication).not.toHaveBeenCalled();
+  });
+
   it('enqueues when Twitch publishing has a refresh token', async () => {
     Integration.findOne.mockResolvedValue({ refreshToken: 'present', accessToken: null });
     enqueuePublication.mockResolvedValue(true);
@@ -59,5 +77,42 @@ describe('retryFailedPublication destination guard', () => {
 
     expect(result.ok).toBe(true);
     expect(enqueuePublication).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 409 and does not enqueue when YouTube is not linked', async () => {
+    ContentPlatform.findAll.mockResolvedValue([
+      {
+        id: 12,
+        platform: 'youtube',
+        status: CONTENT_PLATFORM_STATUS.FAILED,
+        save: vi.fn(),
+      },
+    ]);
+    Integration.findOne.mockResolvedValue(null);
+
+    await expect(retryFailedPublication(41, 7)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/youtube not linked/i),
+    });
+    expect(enqueuePublication).not.toHaveBeenCalled();
+  });
+
+  it('skips a failed destination that already has an external id', async () => {
+    ContentPlatform.findAll.mockResolvedValue([
+      {
+        id: 13,
+        platform: 'kick',
+        status: CONTENT_PLATFORM_STATUS.FAILED,
+        externalId: 'already-there',
+        save: vi.fn(),
+      },
+    ]);
+
+    const result = await retryFailedPublication(41, 7);
+
+    expect(result.retried).toEqual([]);
+    expect(result.skippedAlreadyPublished).toEqual(['kick']);
+    expect(enqueuePublication).not.toHaveBeenCalled();
+    expect(Integration.findOne).not.toHaveBeenCalled();
   });
 });

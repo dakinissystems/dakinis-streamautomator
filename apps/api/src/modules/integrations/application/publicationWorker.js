@@ -11,6 +11,7 @@ import { startPublicationWorker } from '../../../services/publicationQueueServic
 import { refreshIntegrationToken } from './integrationTokenService.js';
 import { publishToPlatform } from './platformPublisher.js';
 import { runAutomationForTrigger } from '../../automation/application/automationExecutor.js';
+import { syncContentPublicationStatus } from '../../content/application/publicationStatus.js';
 
 function calculateNextRetry(retryCount) {
   const delays = [
@@ -59,8 +60,8 @@ async function handlePublicationJob(jobData) {
   }
 
   if (
-    contentPlatform.status === CONTENT_PLATFORM_STATUS.PUBLISHED &&
-    (contentPlatform.externalId || contentPlatform.publishedAt)
+    contentPlatform.externalId ||
+    (contentPlatform.status === CONTENT_PLATFORM_STATUS.PUBLISHED && contentPlatform.publishedAt)
   ) {
     logger.info('Skipping publication; destination already published', {
       contentId,
@@ -68,6 +69,13 @@ async function handlePublicationJob(jobData) {
       contentPlatformId: contentPlatform.id,
       externalId: contentPlatform.externalId,
     });
+    if (contentPlatform.status !== CONTENT_PLATFORM_STATUS.PUBLISHED) {
+      contentPlatform.status = CONTENT_PLATFORM_STATUS.PUBLISHED;
+      contentPlatform.errorMessage = null;
+      contentPlatform.publishedAt = contentPlatform.publishedAt || new Date();
+      await contentPlatform.save();
+    }
+    await syncContentPublicationStatus(content.id);
     return { skipped: true, reason: 'already_published', externalId: contentPlatform.externalId };
   }
 
@@ -94,6 +102,7 @@ async function handlePublicationJob(jobData) {
       contentPlatform.metadata = result.metadata;
     }
     await contentPlatform.save();
+    await syncContentPublicationStatus(content.id);
 
     logger.info('Publication successful', {
       contentId,
@@ -149,6 +158,7 @@ async function handlePublicationJob(jobData) {
     }
 
     await contentPlatform.save();
+    await syncContentPublicationStatus(content.id);
     throw error;
   }
 }

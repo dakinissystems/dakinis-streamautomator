@@ -476,6 +476,14 @@ const Dashboard = ({ user, token, ...props }) => {
       toast.error(t('dashboard.twitterTokenMissing') || 'X (Twitter) is linked but the access token is missing. Reconnect it before retrying posts.');
       return;
     }
+    if (retryBlock === 'kick-unlinked') {
+      toast.error(t('dashboard.kickNotLinked') || 'Kick is not connected. Failed Kick posts will keep failing until you connect it.');
+      return;
+    }
+    if (retryBlock === 'youtube-unlinked') {
+      toast.error(t('dashboard.youtubeNotLinked') || 'YouTube is not connected. Failed YouTube posts will keep failing until you connect it.');
+      return;
+    }
     setRetryingId(contentId);
     try {
       await apiClient.post(`/content/${contentId}/retry`, {}, {
@@ -971,7 +979,7 @@ const Dashboard = ({ user, token, ...props }) => {
           />
         )}
 
-        {!user?.isAdmin && dashboardIntegrationIssues(accountHealth).map((issue) => (
+        {!user?.isAdmin && dashboardIntegrationIssues(accountHealth, contents).map((issue) => (
           <div
             key={issue.id}
             className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3"
@@ -979,7 +987,11 @@ const Dashboard = ({ user, token, ...props }) => {
             <p className="text-sm text-amber-900 dark:text-amber-200">
               {issue.id === 'twitter-token'
                 ? (t('dashboard.twitterTokenMissing') || 'X (Twitter) is linked but the access token is missing. Reconnect it before retrying posts.')
-                : (t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.')}
+                : issue.id === 'kick-unlinked'
+                  ? (t('dashboard.kickNotLinked') || 'Kick is not connected. Failed Kick posts will keep failing until you connect it.')
+                  : issue.id === 'youtube-unlinked'
+                    ? (t('dashboard.youtubeNotLinked') || 'YouTube is not connected. Failed YouTube posts will keep failing until you connect it.')
+                    : (t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.')}
             </p>
             <button
               type="button"

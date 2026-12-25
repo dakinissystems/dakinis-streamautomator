@@ -9,10 +9,12 @@ describe('publication retry eligibility', () => {
     expect(CONTENT_STATUS.PUBLISHED).toBe('published');
   });
 
-  it('treats published destinations with an external id as skippable', () => {
-    const cp = { status: CONTENT_PLATFORM_STATUS.PUBLISHED, externalId: 'abc', publishedAt: new Date() };
-    const skip = Boolean(cp.status === CONTENT_PLATFORM_STATUS.PUBLISHED && (cp.externalId || cp.publishedAt));
-    expect(skip).toBe(true);
+  it('treats destinations with an external id as skippable even if status drifted', () => {
+    const published = { status: CONTENT_PLATFORM_STATUS.PUBLISHED, externalId: 'abc', publishedAt: new Date() };
+    const drifted = { status: CONTENT_PLATFORM_STATUS.FAILED, externalId: 'abc', publishedAt: null };
+    const skip = (cp) => Boolean(cp.externalId || (cp.status === CONTENT_PLATFORM_STATUS.PUBLISHED && cp.publishedAt));
+    expect(skip(published)).toBe(true);
+    expect(skip(drifted)).toBe(true);
   });
 
   it('refuses a Twitch retry when publishing is not linked', () => {

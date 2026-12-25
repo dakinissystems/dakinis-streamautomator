@@ -2,7 +2,18 @@
  * Dashboard health for destinations that block publishing.
  * Uses connected-accounts flags already returned by the API.
  */
-export function dashboardIntegrationIssues(accounts) {
+function failedPlatforms(contents) {
+  const platforms = new Set();
+  for (const item of Array.isArray(contents) ? contents : []) {
+    if (item?.status !== 'failed' && item?.status !== 'retrying') continue;
+    for (const platform of Array.isArray(item.platforms) ? item.platforms : []) {
+      platforms.add(String(platform || '').toLowerCase());
+    }
+  }
+  return platforms;
+}
+
+export function dashboardIntegrationIssues(accounts, contents = []) {
   if (!accounts || typeof accounts !== 'object') return [];
   const issues = [];
   if (accounts.twitchPublishConnected !== true) {
@@ -10,6 +21,12 @@ export function dashboardIntegrationIssues(accounts) {
   }
   if (accounts.twitterTokenMissing) {
     issues.push({ id: 'twitter-token', href: '/settings?tab=platforms' });
+  }
+  if (failedPlatforms(contents).has('kick') && accounts.kick !== true) {
+    issues.push({ id: 'kick-unlinked', href: '/settings?tab=platforms' });
+  }
+  if (failedPlatforms(contents).has('youtube') && accounts.youtube !== true) {
+    issues.push({ id: 'youtube-unlinked', href: '/settings?tab=platforms' });
   }
   return issues;
 }
@@ -25,5 +42,7 @@ export function frontendRetryBlockReason(platforms, accounts) {
     : [];
   if (list.includes('twitch') && accounts.twitchPublishConnected !== true) return 'twitch-publish';
   if (list.includes('twitter') && accounts.twitterTokenMissing) return 'twitter-token';
+  if (list.includes('kick') && accounts.kick !== true) return 'kick-unlinked';
+  if (list.includes('youtube') && accounts.youtube !== true) return 'youtube-unlinked';
   return null;
 }

@@ -43,7 +43,7 @@ export async function retryFailedPublication(contentId, userId) {
   const toRetry = [];
 
   for (const cp of platforms) {
-    if (cp.status === CONTENT_PLATFORM_STATUS.PUBLISHED && (cp.externalId || cp.publishedAt)) {
+    if (cp.externalId || (cp.status === CONTENT_PLATFORM_STATUS.PUBLISHED && cp.publishedAt)) {
       alreadyPublished.push(cp.platform);
       continue;
     }
