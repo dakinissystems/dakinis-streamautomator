@@ -24,6 +24,34 @@ export function writeBridgeToken(token) {
   }
 }
 
+export function localObsStatusLine(summary) {
+  if (!summary?.reachable) return 'OBS en este PC: bridge no detectado';
+  if (!summary.connected) return 'OBS en este PC: desconectado';
+  return `OBS conectado${summary.currentScene ? ` · ${summary.currentScene}` : ''}${summary.streaming ? ' · emitiendo' : ''}`;
+}
+
+export function nextStreamBadge({
+  localObs,
+  localObsChecked = true,
+  platformLive = false,
+  directorActive = false,
+  platformLabel = 'Offline',
+} = {}) {
+  if (localObs?.streaming || platformLive) {
+    return { text: 'EN DIRECTO', tone: 'live' };
+  }
+  if (localObs?.connected) {
+    return { text: 'OBS conectado', tone: 'obs' };
+  }
+  if (!localObsChecked) {
+    return { text: 'OBS…', tone: 'idle' };
+  }
+  if (directorActive) {
+    return { text: 'Director', tone: 'idle' };
+  }
+  return { text: platformLabel || 'Offline', tone: 'idle' };
+}
+
 export function summarizeLocalObs(payload) {
   if (!payload || payload.reachable === false) {
     return {

@@ -4,10 +4,15 @@
  */
 
 import { Content, ContentPlatform } from '../infrastructure/models.js';
+import { User } from '../../users/infrastructure/models.js';
+import { Integration } from '../../integrations/infrastructure/models.js';
 import { CONTENT_STATUS } from '../../../constants/contentStatus.js';
 import { CONTENT_PLATFORM_STATUS } from '../infrastructure/ContentPlatform.model.js';
 import { enqueuePublication } from '../../../services/publicationQueueService.js';
 import logger from '../../../utils/logger.js';
+import { destinationLinkError, firstUnlinkedRetryError } from './destinationLink.js';
+
+export { destinationLinkError, firstUnlinkedRetryError };
 
 const RETRYABLE_CONTENT = new Set([
   CONTENT_STATUS.FAILED,
@@ -67,6 +72,23 @@ export async function retryFailedPublication(contentId, userId) {
       skippedAlreadyPublished: alreadyPublished,
       status: content.status,
     };
+  }
+
+  const user = await User.findByPk(userId, {
+    attributes: ['id', 'twitterAccessToken', 'discordAccessToken'],
+  });
+  const destinations = [];
+  for (const cp of toRetry) {
+    const integration = await Integration.findOne({
+      where: { userId, provider: cp.platform, status: 'active' },
+    });
+    destinations.push({ platform: cp.platform, integration, user });
+  }
+  const linkError = firstUnlinkedRetryError(destinations);
+  if (linkError) {
+    const err = new Error(linkError);
+    err.status = 409;
+    throw err;
   }
 
   const retried = [];

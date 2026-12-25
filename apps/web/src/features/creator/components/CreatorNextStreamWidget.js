@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { Radio, Rocket } from 'lucide-react';
 import { getDirectorActive, getWorkspaceWidgets, startDirector } from '../api/creatorApi.js';
 import { useLocalObsStatus } from '../../obs/useLocalObsStatus.js';
+import { localObsStatusLine, nextStreamBadge } from '../../obs/localBridge.js';
 import toast from 'react-hot-toast';
 
 function formatWhen(iso) {
@@ -27,7 +28,7 @@ export default function CreatorNextStreamWidget() {
   const [payload, setPayload] = useState(null);
   const [directorActive, setDirectorActive] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { summary: localObs } = useLocalObsStatus();
+  const { summary: localObs, checked: localObsChecked } = useLocalObsStatus();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,6 +53,18 @@ export default function CreatorNextStreamWidget() {
   const next = payload?.nextStream || payload?.widgets?.['streamautomator.next-stream'];
   const obs = payload?.widgets?.['streamautomator.obs-status'];
   const quickActions = payload?.quickActions || [];
+  const badge = nextStreamBadge({
+    localObs,
+    localObsChecked,
+    platformLive: Boolean(obs?.live),
+    directorActive,
+    platformLabel: obs?.label || 'Offline',
+  });
+  const badgeClass = badge.tone === 'live'
+    ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+    : badge.tone === 'obs'
+      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+      : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
 
   const onStartDirector = async () => {
     try {
@@ -72,16 +85,12 @@ export default function CreatorNextStreamWidget() {
           <Radio className="w-4 h-4 text-red-500" />
           Próximo directo
         </h3>
-        <span className={`text-xs px-2 py-0.5 rounded-full ${obs?.live ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
-          {obs?.live ? 'EN DIRECTO' : directorActive ? 'Director' : obs?.label || 'Offline'}
+        <span className={`text-xs px-2 py-0.5 rounded-full ${badgeClass}`}>
+          {badge.text}
         </span>
       </div>
-      <p className="text-xs text-gray-500 mb-2">
-        {!localObs.reachable
-          ? 'OBS en este PC: bridge no detectado'
-          : localObs.connected
-            ? (`OBS conectado${localObs.currentScene ? ` · ${localObs.currentScene}` : ''}${localObs.streaming ? ' · emitiendo' : ''}`)
-            : 'OBS en este PC: desconectado'}
+      <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+        {localObsStatusLine(localObs)}
       </p>
 
       {next ? (
