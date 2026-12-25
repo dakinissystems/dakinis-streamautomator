@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Radio, Rocket } from 'lucide-react';
 import { getDirectorActive, getWorkspaceWidgets, startDirector } from '../api/creatorApi.js';
+import { useLocalObsStatus } from '../../obs/useLocalObsStatus.js';
 import toast from 'react-hot-toast';
 
 function formatWhen(iso) {
@@ -26,6 +27,7 @@ export default function CreatorNextStreamWidget() {
   const [payload, setPayload] = useState(null);
   const [directorActive, setDirectorActive] = useState(false);
   const [loading, setLoading] = useState(true);
+  const { summary: localObs } = useLocalObsStatus();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,6 +76,13 @@ export default function CreatorNextStreamWidget() {
           {obs?.live ? 'EN DIRECTO' : directorActive ? 'Director' : obs?.label || 'Offline'}
         </span>
       </div>
+      <p className="text-xs text-gray-500 mb-2">
+        {!localObs.reachable
+          ? 'OBS en este PC: bridge no detectado'
+          : localObs.connected
+            ? (`OBS conectado${localObs.currentScene ? ` · ${localObs.currentScene}` : ''}${localObs.streaming ? ' · emitiendo' : ''}`)
+            : 'OBS en este PC: desconectado'}
+      </p>
 
       {next ? (
         <>

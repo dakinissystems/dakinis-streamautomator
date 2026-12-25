@@ -68,6 +68,7 @@ export async function buildWorkspaceWidgetPayload(userId) {
         : null,
       'streamautomator.obs-status': {
         live,
+        source: 'platform-live',
         label: live ? 'En directo' : nextStream ? 'Programado' : 'Offline',
         directorActive: director.active,
         liveOnTwitch: Boolean(liveStatus.liveOnTwitch),

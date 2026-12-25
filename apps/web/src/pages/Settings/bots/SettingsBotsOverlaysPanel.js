@@ -1,6 +1,7 @@
 import React from 'react';
 import { Monitor, ChevronDown, ChevronRight } from 'lucide-react';
 import CopyButton from './CopyButton';
+import LocalObsStatusCard from '../../../features/obs/LocalObsStatusCard';
 
 export default function SettingsBotsOverlaysPanel({
   t,
@@ -17,6 +18,8 @@ export default function SettingsBotsOverlaysPanel({
   copiedMessage,
 }) {
   return (
+    <div className="space-y-6">
+    <LocalObsStatusCard t={t} streamMode={streamMode} />
     <div id="bots-overlays" className="rounded-xl border-2 border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/80 to-white dark:from-gray-800/80 dark:to-gray-800/50 p-5 sm:p-6 scroll-mt-4">
       <button
         type="button"
@@ -92,6 +95,7 @@ export default function SettingsBotsOverlaysPanel({
           </p>
         </>
       )}
+    </div>
     </div>
   );
 }

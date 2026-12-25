@@ -19,6 +19,7 @@ import {
   getDirectorActive,
   startDirector,
 } from '../api/creatorApi.js';
+import { useLocalObsStatus } from '../../obs/useLocalObsStatus.js';
 
 function stepStatusIcon(status) {
   if (status === 'done') return <CheckCircle2 className="w-5 h-5 text-emerald-500" />;
@@ -64,6 +65,7 @@ function HintButton({ hint }) {
 export default function DirectorPage() {
   const [summary, setSummary] = useState({ active: false, session: null });
   const [loading, setLoading] = useState(true);
+  const { summary: localObs } = useLocalObsStatus();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -156,6 +158,13 @@ export default function DirectorPage() {
 
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
         Asistente activo durante la transmisión. Cada paso tiene acciones rápidas; al marcar <strong>Hecho</strong> se ejecutan efectos (Discord, Assistant…).
+      </p>
+      <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
+        {!localObs.reachable
+          ? 'OBS: bridge local no detectado en este PC.'
+          : localObs.connected
+            ? (`OBS conectado${localObs.currentScene ? ` · escena ${localObs.currentScene}` : ''}${localObs.streaming ? ' · emitiendo' : ''}.`)
+            : 'OBS: desconectado. Abre OBS y el WebSocket Server.'}
       </p>
 
       {summary.active && (
