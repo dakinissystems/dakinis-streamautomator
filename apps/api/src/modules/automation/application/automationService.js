@@ -149,12 +149,13 @@ export async function seedDefaultRules(userId) {
   const created = await AutomationRule.bulkCreate([
     {
       userId,
-      name: 'Go live → Discord',
+      name: 'Go live → Discord + AkoeNet',
       enabled: true,
       triggerType: 'stream.started',
       triggerConfig: null,
       actions: [
         { type: 'discord.announce', params: { message: '🔴 En directo' } },
+        { type: 'akoenet.assistant', params: { type: 'stream.started' } },
         { type: 'platform.notification', params: { title: 'En directo', body: 'Tu stream ha comenzado' } },
       ],
     },

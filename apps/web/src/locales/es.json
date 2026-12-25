@@ -332,6 +332,8 @@
     "openAutomation": "Abrir automatización",
     "twitchPublishMissing": "Twitch no está conectado para publicar. Los envíos fallidos seguirán fallando hasta que lo conectes.",
     "twitterTokenMissing": "X (Twitter) está vinculado pero falta el token. Vuelve a conectarlo antes de reintentar.",
+    "kickNotLinked": "Kick no está conectado. Los envíos fallidos a Kick seguirán fallando hasta que lo conectes.",
+    "youtubeNotLinked": "YouTube no está conectado. Los envíos fallidos a YouTube seguirán fallando hasta que lo conectes.",
     "openPlatforms": "Abrir plataformas",
     "viewDetails": "Ver detalles",
     "duplicate": "Duplicar",

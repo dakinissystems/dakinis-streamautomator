@@ -30,4 +30,36 @@ describe('dashboard integration health', () => {
   it('blocks a Twitch retry on the client when publishing is not connected', () => {
     expect(frontendRetryBlockReason(['Twitch'], { twitchPublishConnected: false })).toBe('twitch-publish');
   });
+
+  it('flags Kick only when a failed Kick post exists and Kick is not linked', () => {
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, kick: false },
+      [{ status: 'failed', platforms: ['kick'] }],
+    ).map((issue) => issue.id)).toEqual(['kick-unlinked']);
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, kick: false },
+      [{ status: 'published', platforms: ['kick'] }],
+    )).toEqual([]);
+  });
+
+  it('blocks a Kick retry on the client when Kick is not linked', () => {
+    expect(frontendRetryBlockReason(['Kick'], { kick: false })).toBe('kick-unlinked');
+    expect(frontendRetryBlockReason(['kick'], { kick: true })).toBeNull();
+  });
+
+  it('flags YouTube only when a failed YouTube post exists and YouTube is not linked', () => {
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, youtube: false },
+      [{ status: 'failed', platforms: ['youtube'] }],
+    ).map((issue) => issue.id)).toEqual(['youtube-unlinked']);
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, youtube: false },
+      [{ status: 'published', platforms: ['youtube'] }],
+    )).toEqual([]);
+  });
+
+  it('blocks a YouTube retry on the client when YouTube is not linked', () => {
+    expect(frontendRetryBlockReason(['YouTube'], { youtube: false })).toBe('youtube-unlinked');
+    expect(frontendRetryBlockReason(['youtube'], { youtube: true })).toBeNull();
+  });
 });
