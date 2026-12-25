@@ -5,9 +5,11 @@
 import { Integration } from '../infrastructure/models.js';
 import { User } from '../../users/infrastructure/models.js';
 import { twitchService } from './twitchService.js';
-import { kickService } from './kickService.js';
+import { KickService } from './kickService.js';
 import { refreshIntegrationToken } from './integrationTokenService.js';
 import logger from '../../../utils/logger.js';
+
+const kickService = new KickService();
 
 const CACHE_TTL_MS = 15_000;
 const cache = new Map();
