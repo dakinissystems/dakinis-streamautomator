@@ -139,6 +139,8 @@ const Dashboard = ({ user, token, ...props }) => {
     prizePoints: '50',
   });
   const [pollCommands, setPollCommands] = useState([]);
+  const [liveStatus, setLiveStatus] = useState({ live: false, liveOnTwitch: false, liveOnKick: false });
+  const [retryingId, setRetryingId] = useState(null);
   const [calendarView, setCalendarView] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'day' : 'week'
   );
@@ -203,6 +205,28 @@ const Dashboard = ({ user, token, ...props }) => {
   useEffect(() => {
     void fetchContents();
   }, [fetchContents]);
+
+  useEffect(() => {
+    if (!user || user.isAdmin) return undefined;
+    let cancelled = false;
+    const loadLive = async () => {
+      try {
+        const response = await apiClient.get('/live-status', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          withCredentials: true,
+        });
+        if (!cancelled) setLiveStatus(response.data || { live: false });
+      } catch (err) {
+        devCatchLog('Dashboard.liveStatus', err);
+      }
+    };
+    void loadLive();
+    const timer = setInterval(loadLive, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [token, user]);
 
   useEffect(() => {
     if (!showTwitchOnDashboard) {
@@ -401,6 +425,23 @@ const Dashboard = ({ user, token, ...props }) => {
       fetchContents();
     } catch (error) {
       toast.error(error.response?.data?.error || t('dashboard.deleteFailed') || 'Failed to delete content');
+    }
+  }, [token, t, fetchContents]);
+
+  const handleRetryContent = useCallback(async (contentId) => {
+    setRetryingId(contentId);
+    try {
+      await apiClient.post(`/content/${contentId}/retry`, {}, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        withCredentials: true,
+      });
+      toast.success(t('dashboard.publicationRetried') || 'Retry started for failed destinations');
+      fetchContents();
+      setSelectedContent((prev) => (prev?.id === contentId ? { ...prev, status: 'queued', publishError: null } : prev));
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('dashboard.retryPublicationFailed') || 'Failed to retry publication');
+    } finally {
+      setRetryingId(null);
     }
   }, [token, t, fetchContents]);
 
@@ -752,8 +793,11 @@ const Dashboard = ({ user, token, ...props }) => {
   const CalendarEventComponent = useCallback(({ event }) => {
     const title = event.title || event.resource?.title || event.resource?.content?.slice(0, 40) || '';
     const platforms = Array.isArray(event.resource?.platforms) ? event.resource.platforms : [];
+    const contentType = String(event.resource?.contentType || '').toLowerCase();
+    const isStreamLike = contentType === 'stream' || contentType === 'event' || !contentType;
     const now = new Date();
-    const isLive = event.start && event.end && now >= event.start && now <= event.end;
+    const inWindow = event.start && event.end && now >= new Date(event.start.getTime() - 15 * 60 * 1000) && now <= new Date(event.end.getTime() + 6 * 60 * 60 * 1000);
+    const isLive = Boolean(liveStatus?.live) && isStreamLike && inWindow;
     return (
       <div className="rbc-event-content flex flex-col min-h-0 overflow-hidden h-full px-1 py-0.5">
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -786,7 +830,7 @@ const Dashboard = ({ user, token, ...props }) => {
         )}
       </div>
     );
-  }, [t]);
+  }, [t, liveStatus]);
 
   const eventStyleGetter = useCallback((event) => {
     const contentType = (event.resource?.contentType || '').trim().toLowerCase();
@@ -880,6 +924,46 @@ const Dashboard = ({ user, token, ...props }) => {
           />
         )}
 
+        {!user?.isAdmin && contents.some((c) => c.status === 'failed' || c.status === 'retrying') && (
+          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-amber-900 dark:text-amber-200">
+              {t('dashboard.failedPublications', {
+                count: contents.filter((c) => c.status === 'failed' || c.status === 'retrying').length,
+              }) || `${contents.filter((c) => c.status === 'failed' || c.status === 'retrying').length} publication(s) failed`}
+            </p>
+            <button
+              type="button"
+              className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm"
+              onClick={() => {
+                const first = contents.find((c) => c.status === 'failed' || c.status === 'retrying');
+                if (first) {
+                  setSelectedContent(first);
+                  setShowContentModal(true);
+                }
+              }}
+            >
+              {t('dashboard.retryPublication') || 'Retry publication'}
+            </button>
+          </div>
+        )}
+        {!user?.isAdmin && liveStatus?.live && (
+          <div className="mb-4 rounded-lg border border-red-300 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 dark:text-red-300">
+              <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse" aria-hidden />
+              {t('dashboard.liveNow') || 'Live now'}
+            </span>
+            {liveStatus.twitchStreamUrl && (
+              <a href={liveStatus.twitchStreamUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-red-700 dark:text-red-300 underline">
+                Twitch
+              </a>
+            )}
+            {liveStatus.kickStreamUrl && (
+              <a href={liveStatus.kickStreamUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-red-700 dark:text-red-300 underline">
+                Kick
+              </a>
+            )}
+          </div>
+        )}
         {!user?.isAdmin && <CreatorNextStreamWidget />}
         {!user?.isAdmin && <CreatorSuiteCard />}
 
@@ -1667,7 +1751,7 @@ const Dashboard = ({ user, token, ...props }) => {
                         <ExternalLink className="w-4 h-4" />
                       </a>
                     )}
-                    {selectedContent.status === 'failed' && selectedContent.publishError && (
+                    {(selectedContent.status === 'failed' || selectedContent.status === 'retrying') && selectedContent.publishError && (
                       <p className="text-xs text-red-600 dark:text-red-400 mt-1" title={selectedContent.publishError}>
                         Error: {selectedContent.publishError === 'Discord bot not configured'
                           ? (t('dashboard.discordBotNotConfigured') || selectedContent.publishError)
@@ -1752,6 +1836,16 @@ const Dashboard = ({ user, token, ...props }) => {
                 >
                   {t('dashboard.duplicate') || 'Duplicate'}
                 </button>
+                {(selectedContent.status === 'failed' || selectedContent.status === 'retrying') && (
+                  <button type="button"
+                    onClick={() => handleRetryContent(selectedContent.id)}
+                    disabled={retryingId === selectedContent.id}
+                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm flex items-center gap-2 disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${retryingId === selectedContent.id ? 'animate-spin' : ''}`} />
+                    {t('dashboard.retryPublication') || 'Retry publication'}
+                  </button>
+                )}
                 {selectedContent.status === 'scheduled' && (
                   <button type="button"
                     onClick={() => handleCancelContent(selectedContent.id)}

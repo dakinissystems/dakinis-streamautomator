@@ -8,6 +8,7 @@ import { CONTENT_STATUS } from '../constants/contentStatus.js';
 import { getDirectorSummary } from '../modules/automation/application/directorService.js';
 import AutomationRule from '../modules/automation/infrastructure/AutomationRule.model.js';
 import { isDakinisInternalConfigured } from '../lib/dakinisInternalClient.js';
+import { getLiveStatusForUser } from '../modules/integrations/application/liveStatusService.js';
 
 const UPCOMING = [
   CONTENT_STATUS.SCHEDULED,
@@ -30,8 +31,14 @@ export async function buildWorkspaceWidgetPayload(userId) {
 
   const director = await getDirectorSummary(userId);
   const rulesEnabled = await AutomationRule.count({ where: { userId, enabled: true } });
+  let liveStatus = { live: false, liveOnTwitch: false, liveOnKick: false };
+  try {
+    liveStatus = await getLiveStatusForUser(userId);
+  } catch {
+    liveStatus = { live: false, liveOnTwitch: false, liveOnKick: false };
+  }
 
-  const live = director.active;
+  const live = Boolean(liveStatus.live);
   const nextStream = next
     ? {
         id: next.id,
@@ -63,6 +70,8 @@ export async function buildWorkspaceWidgetPayload(userId) {
         live,
         label: live ? 'En directo' : nextStream ? 'Programado' : 'Offline',
         directorActive: director.active,
+        liveOnTwitch: Boolean(liveStatus.liveOnTwitch),
+        liveOnKick: Boolean(liveStatus.liveOnKick),
         currentStep: director.session?.activeStep?.label || null,
       },
       'streamautomator.director': director.session,

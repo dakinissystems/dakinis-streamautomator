@@ -180,27 +180,16 @@ const TWITCH_OAUTH_AUTHORIZE = 'https://id.twitch.tv/oauth2/authorize';
 const TWITCH_OAUTH_TOKEN = 'https://id.twitch.tv/oauth2/token';
 
 /**
- * Create or replace EventSub channel.cheer subscription for a broadcaster (bits chronological).
+ * Ensure EventSub subscriptions for bits + live online/offline.
  * Used by both login callback and "connect for publish" callback.
  * Best-effort; logs warnings on failure, does not throw.
  */
 async function ensureTwitchEventSubSubscription(broadcasterUserId) {
-  const id = String(broadcasterUserId);
-  const baseUrl = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/$/, '');
-  const callbackUrl = `${baseUrl}/api/webhooks/twitch/eventsub`;
   try {
-    const { twitchService } = await import('../modules/integrations/application/twitchService.js');
-    const existing = await TwitchEventSubSubscription.findOne({ where: { broadcasterUserId: id } });
-    if (existing?.subscriptionId) {
-      await twitchService.deleteEventSubSubscription(existing.subscriptionId).catch(() => {});
-      await existing.destroy();
-    }
-    const secret = crypto.randomBytes(32).toString('hex');
-    await TwitchEventSubSubscription.create({ broadcasterUserId: id, secret, status: 'pending' });
-    await twitchService.createEventSubCheerSubscription(id, callbackUrl, secret);
-    logger.info('Twitch EventSub channel.cheer subscription requested', { broadcasterUserId: id });
+    const { ensureTwitchEventSubSubscriptions } = await import('../modules/integrations/application/twitchEventSubService.js');
+    await ensureTwitchEventSubSubscriptions(broadcasterUserId);
   } catch (err) {
-    logger.warn('Twitch EventSub subscribe failed (bits chronological may be limited)', { error: err.message, broadcasterUserId: id });
+    logger.warn('Twitch EventSub subscribe failed (bits/live may be limited)', { error: err.message, broadcasterUserId: String(broadcasterUserId) });
   }
 }
 

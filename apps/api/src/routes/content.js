@@ -8,6 +8,7 @@ import { validateBody } from '../middleware/validate.js';
 import { contentSchema, updateContentSchema } from '../validators/contentSchemas.js';
 import { TWITTER_MAX_CHARS } from '../constants/platforms.js';
 import { contentService } from '../modules/content/application/contentService.js';
+import { retryFailedPublication } from '../modules/content/application/retryPublicationService.js';
 import { contentCreationLimiter } from '../middleware/rateLimit.js';
 import { auditLog } from '../middleware/audit.js';
 import { postTweet } from '../utils/twitterPublish.js';
@@ -188,6 +189,24 @@ router.get('/debug-scheduled', requireAuth, async (req, res) => {
   } catch (err) {
     logger.error('Debug scheduled content error', { error: err.message, userId: req.user?.id });
     res.status(500).json({ error: 'Server error', message: err.message });
+  }
+});
+
+// Retry failed publications. Must stay above GET /:id.
+router.post('/:id/retry', requireAuth, checkLicense, auditLog('content_retry', 'Content'), async (req, res) => {
+  try {
+    const result = await retryFailedPublication(req.params.id, req.user.id);
+    res.json(result);
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) {
+      logger.error('Error retrying content publication', {
+        error: err.message,
+        userId: req.user?.id,
+        contentId: req.params.id,
+      });
+    }
+    res.status(status).json({ error: err.message || 'Failed to retry publication' });
   }
 });
 

@@ -10,6 +10,8 @@ import { notifyDbSlow, notifyQueueProblems, checkRedisRecovery } from '../module
 import { getQueueStats } from '../services/publicationQueueService.js';
 import { enqueueStreamReminderJobs, runStreamReminders } from '../modules/reminders/application/jobs/reminderOrchestrator.js';
 import { dakinisInitSentry } from '../utils/sentry.js';
+import { refreshExpiringTokens } from '../modules/integrations/application/integrationTokenService.js';
+import { ensureEventSubForConnectedBroadcasters } from '../modules/integrations/application/twitchEventSubService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -74,6 +76,18 @@ export async function startSchedulerProcess() {
   runReconciliation().catch((err) =>
     logger.warn('Discord reconciliation (initial) failed', { error: err.message })
   );
+
+  ensureEventSubForConnectedBroadcasters().catch((err) =>
+    logger.warn('EventSub bootstrap failed', { error: err.message })
+  );
+  const TOKEN_REFRESH_MS = 5 * 60 * 1000;
+  const runTokenRefresh = () => {
+    refreshExpiringTokens().catch((err) =>
+      logger.warn('Expiring token refresh failed', { error: err.message })
+    );
+  };
+  setTimeout(runTokenRefresh, 20 * 1000);
+  setInterval(runTokenRefresh, TOKEN_REFRESH_MS);
 
   const MONITOR_INTERVAL_MS = 60 * 1000;
   setInterval(async () => {

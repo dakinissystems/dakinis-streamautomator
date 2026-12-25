@@ -181,7 +181,7 @@ export async function handleStreamEnded(user, opts = {}) {
   await StreamTimelineEvent.create({
     userId: user.id,
     type: 'stream_end',
-    payload: { title, source: opts.source || 'webhook' },
+    payload: { title, source: opts.source || 'webhook', platform: opts.platform || null },
   });
 
   await emitPlatformEvent(PLATFORM_EVENTS.STREAM_ENDED, payload, {

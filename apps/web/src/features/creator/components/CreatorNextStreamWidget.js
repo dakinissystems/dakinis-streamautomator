@@ -70,8 +70,8 @@ export default function CreatorNextStreamWidget() {
           <Radio className="w-4 h-4 text-red-500" />
           Próximo directo
         </h3>
-        <span className={`text-xs px-2 py-0.5 rounded-full ${directorActive || obs?.live ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
-          {directorActive || obs?.live ? 'EN DIRECTO' : obs?.label || 'Offline'}
+        <span className={`text-xs px-2 py-0.5 rounded-full ${obs?.live ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+          {obs?.live ? 'EN DIRECTO' : directorActive ? 'Director' : obs?.label || 'Offline'}
         </span>
       </div>
 

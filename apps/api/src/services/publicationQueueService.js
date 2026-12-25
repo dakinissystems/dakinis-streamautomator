@@ -81,7 +81,7 @@ async function getQueue() {
  * @param {number} contentPlatformId - ContentPlatform ID (optional, will be created if not exists)
  * @param {Date} scheduledFor - Scheduled time for idempotency
  */
-export async function enqueuePublication(contentId, platform, contentPlatformId = null, scheduledFor = null) {
+export async function enqueuePublication(contentId, platform, contentPlatformId = null, scheduledFor = null, options = {}) {
   const queue = await getQueue();
   if (!queue) {
     // Fallback: return false to indicate queue not available (scheduler will handle)
@@ -89,9 +89,10 @@ export async function enqueuePublication(contentId, platform, contentPlatformId 
     return false;
   }
 
+  const suffix = options?.jobIdSuffix ? `-${options.jobIdSuffix}` : '';
   const jobId = contentPlatformId 
-    ? `publication-${contentPlatformId}`
-    : `publication-${contentId}-${platform}-${scheduledFor?.getTime() || Date.now()}`;
+    ? `publication-${contentPlatformId}${suffix}`
+    : `publication-${contentId}-${platform}-${scheduledFor?.getTime() || Date.now()}${suffix}`;
 
   try {
     await queue.add(

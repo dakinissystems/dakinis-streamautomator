@@ -5,8 +5,13 @@ const TwitchEventSubSubscription = sequelize.define('TwitchEventSubSubscription'
   broadcasterUserId: {
     type: DataTypes.STRING,
     allowNull: false,
-    unique: true,
-    comment: 'One channel.cheer subscription per broadcaster',
+    comment: 'Twitch broadcaster user id',
+  },
+  subscriptionType: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'channel.cheer',
+    comment: 'EventSub type: channel.cheer, stream.online, stream.offline',
   },
   subscriptionId: {
     type: DataTypes.STRING,
@@ -26,7 +31,10 @@ const TwitchEventSubSubscription = sequelize.define('TwitchEventSubSubscription'
 }, {
   tableName: 'TwitchEventSubSubscriptions',
   timestamps: true,
-  indexes: [{ fields: ['subscriptionId'] }],
+  indexes: [
+    { fields: ['subscriptionId'] },
+    { unique: true, fields: ['broadcasterUserId', 'subscriptionType'], name: 'twitch_eventsub_broadcaster_type_uq' },
+  ],
 });
 
 export default TwitchEventSubSubscription;
