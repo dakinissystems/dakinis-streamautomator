@@ -1,11 +1,15 @@
 /**
- * Twitch EventSub webhook handler (channel.cheer for bits).
+ * Twitch EventSub webhook handler (channel.cheer, stream.online, stream.offline).
  * Must use express.raw({ type: 'application/json' }) so we can verify HMAC and parse body.
  */
 
 import crypto from 'crypto';
 import logger from '../utils/logger.js';
 import { TwitchBitEvent, TwitchEventSubSubscription } from '../modules/integrations/infrastructure/models.js';
+import {
+  findPendingEventSubRow,
+  handleTwitchLiveNotification,
+} from '../modules/integrations/application/twitchEventSubService.js';
 
 const HMAC_PREFIX = 'sha256=';
 
@@ -56,10 +60,10 @@ export async function handleTwitchEventSub(req, res) {
     const subId = payload.subscription?.id;
     const broadcasterUserId = payload.subscription?.condition?.broadcaster_user_id;
     if (subId && broadcasterUserId) {
-      const row = await TwitchEventSubSubscription.findOne({
-        where: { broadcasterUserId: String(broadcasterUserId), subscriptionId: null },
-        order: [['createdAt', 'DESC']],
-      });
+      const row = await findPendingEventSubRow(
+        broadcasterUserId,
+        payload.subscription?.type
+      );
       if (row) await row.update({ subscriptionId: subId, status: 'enabled' });
     }
     res.set('Content-Type', 'text/plain').status(200).send(challenge);
@@ -114,6 +118,19 @@ export async function handleTwitchEventSub(req, res) {
       message_id: msgId,
     });
     logger.debug('Twitch cheer stored', { broadcasterUserId, bits, message_id: msgId });
+  }
+
+  if (subscriptionType === 'stream.online' || subscriptionType === 'stream.offline') {
+    try {
+      await handleTwitchLiveNotification({
+        messageId: msgId,
+        subscriptionType,
+        event: payload.event,
+        condition: payload.subscription?.condition,
+      });
+    } catch (err) {
+      logger.error('Twitch live EventSub handler failed', { error: err.message, subscriptionType });
+    }
   }
 
   res.status(200).end();

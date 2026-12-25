@@ -273,12 +273,12 @@ export class TwitchService {
     }
   }
 
-  async createEventSubCheerSubscription(broadcasterUserId, callbackUrl, secret) {
+  async createEventSubSubscription(broadcasterUserId, callbackUrl, secret, type = 'channel.cheer', version = '1') {
     const token = await this.getAppAccessToken();
     if (!token) throw new Error('Twitch app token required for EventSub');
     const body = {
-      type: 'channel.cheer',
-      version: '1',
+      type: String(type),
+      version: String(version),
       condition: { broadcaster_user_id: String(broadcasterUserId) },
       transport: {
         method: 'webhook',
@@ -289,6 +289,10 @@ export class TwitchService {
     const data = await this.makeRequest('/eventsub/subscriptions', token, { method: 'POST', body });
     const sub = data.data?.[0];
     return { subscriptionId: sub?.id, data };
+  }
+
+  async createEventSubCheerSubscription(broadcasterUserId, callbackUrl, secret) {
+    return this.createEventSubSubscription(broadcasterUserId, callbackUrl, secret, 'channel.cheer', '1');
   }
 
   async deleteEventSubSubscription(subscriptionId) {

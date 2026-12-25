@@ -27,6 +27,7 @@ import userRoutes, {
   postPerformanceHandler,
 } from './routes/user.js';
 import contentRoutes from './routes/content.js';
+import liveStatusRoutes from './routes/liveStatus.js';
 import platformsRoutes from './routes/platforms.js';
 import paymentsRoutes, { handleStripeWebhook } from './routes/payments.js';
 import internalBillingRoutes from './routes/internal-billing.js';
@@ -412,6 +413,7 @@ app.post('/api/user/admin/alert-config/test', requireAdmin, postAlertConfigTestH
 }
 
 app.use('/api/user', userRoutes);
+app.use('/api/live-status', liveStatusRoutes);
 app.use('/api/discord', discordRoutes);
 app.use('/api/akoenet', akoenetRoutes);
 app.use('/api/youtube', youtubeRoutes);

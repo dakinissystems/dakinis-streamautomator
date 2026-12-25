@@ -57,6 +57,19 @@ async function handlePublicationJob(jobData) {
     }
   }
 
+  if (
+    contentPlatform.status === CONTENT_PLATFORM_STATUS.PUBLISHED &&
+    (contentPlatform.externalId || contentPlatform.publishedAt)
+  ) {
+    logger.info('Skipping publication; destination already published', {
+      contentId,
+      platform,
+      contentPlatformId: contentPlatform.id,
+      externalId: contentPlatform.externalId,
+    });
+    return { skipped: true, reason: 'already_published', externalId: contentPlatform.externalId };
+  }
+
   contentPlatform.status = CONTENT_PLATFORM_STATUS.PUBLISHING;
   await contentPlatform.save();
 
