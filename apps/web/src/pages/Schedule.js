@@ -17,6 +17,7 @@ import {
   Twitch,
   Twitter,
   Instagram,
+  Radio,
   Server,
   Hash,
   ClipboardPaste,
@@ -78,6 +79,7 @@ function getSchedulePlatformIcon(platformId, discordSelected = false) {
         />
       );
     case 'youtube': return <Video className="w-6 h-6" />;
+    case 'kick': return <Radio className="w-6 h-6" />;
     default: return <Share2 className="w-6 h-6" />;
   }
 }
@@ -89,6 +91,7 @@ const PLATFORM_CONTENT_TYPES = {
   twitch: ['stream', 'event', 'reel'],
   twitter: ['post'],
   youtube: ['post', 'stream', 'event'],
+  kick: ['post', 'stream', 'event'],
 };
 
 function normalizeEventLocationUrl(url) {
@@ -191,7 +194,7 @@ const Schedule = ({ user, token }) => {
         setEnabledPlatforms(res.data.platforms || []);
       } catch (err) {
         // Fallback to all platforms if error
-        setEnabledPlatforms(['twitch', 'twitter', 'instagram', 'discord', 'youtube']);
+        setEnabledPlatforms(['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick']);
       }
     };
     loadEnabledPlatforms();
@@ -858,7 +861,8 @@ const Schedule = ({ user, token }) => {
     twitter: 'Twitter',
     instagram: 'Instagram',
     discord: 'Discord',
-    youtube: 'YouTube'
+    youtube: 'YouTube',
+    kick: 'Kick'
   };
   
   // Filter platforms to only show enabled ones
@@ -869,7 +873,8 @@ const Schedule = ({ user, token }) => {
         { id: 'twitter', name: 'Twitter' },
         { id: 'instagram', name: 'Instagram' },
         { id: 'discord', name: 'Discord' },
-        { id: 'youtube', name: 'YouTube' }
+        { id: 'youtube', name: 'YouTube' },
+        { id: 'kick', name: 'Kick' }
       ];
 
   // Common timezones for easier selection
@@ -1323,6 +1328,11 @@ const Schedule = ({ user, token }) => {
                       : t('schedule.streamInfoDiscordGeneral')}
                   </p>
                 </div>
+              )}
+              {formData.platforms.includes('kick') && (
+                <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                  Kick no tiene un post persistente: un directo o evento actualiza el título del canal; un post se envía al chat y desaparece.
+                </p>
               )}
               {formData.contentType === 'reel' && (
                 <div className="mt-2 p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg">

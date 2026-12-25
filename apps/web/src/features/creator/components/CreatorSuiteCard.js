@@ -23,15 +23,18 @@ export default function CreatorSuiteCard() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [r, d, rules] = await Promise.all([
+      const [readinessResult, directorResult, rulesResult] = await Promise.allSettled([
         getCalendarReadiness(3),
         getDirectorActive(),
-        getAutomationRules().catch(() => []),
+        getAutomationRules(),
       ]);
-      setReadiness(r);
-      setDirector(d);
-      const enabled = Array.isArray(rules) ? rules.filter((rule) => rule.enabled).length : 0;
-      setAutomationStats({ total: Array.isArray(rules) ? rules.length : 0, enabled });
+      setReadiness(readinessResult.status === 'fulfilled' ? readinessResult.value : null);
+      setDirector(directorResult.status === 'fulfilled' ? directorResult.value : null);
+      const rules = rulesResult.status === 'fulfilled' && Array.isArray(rulesResult.value)
+        ? rulesResult.value
+        : [];
+      const enabled = rules.filter((rule) => rule.enabled).length;
+      setAutomationStats({ total: rules.length, enabled });
     } catch {
       setReadiness(null);
       setDirector(null);
@@ -134,10 +137,10 @@ export default function CreatorSuiteCard() {
               {automationStats.total > 0 ? (
                 <>
                   <p className="text-amber-600 dark:text-amber-400 font-medium">
-                    {automationStats.enabled} activa{automationStats.enabled === 1 ? '' : 's'}
+                    {automationStats.enabled} {automationStats.enabled === 1 ? 'activa' : 'activas'}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
-                    {automationStats.total} regla{automationStats.total === 1 ? '' : 's'} IF/THEN
+                    {automationStats.total} {automationStats.total === 1 ? 'regla' : 'reglas'} IF/THEN
                   </p>
                 </>
               ) : (

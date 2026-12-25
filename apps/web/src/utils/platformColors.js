@@ -5,7 +5,7 @@ import { devCatchLog } from './devCatchLog';
  * Defaults: Discord violet, Instagram black, Twitter light blue.
  */
 
-export const PLATFORM_IDS = ['discord', 'twitter', 'instagram', 'twitch', 'youtube'];
+export const PLATFORM_IDS = ['discord', 'twitter', 'instagram', 'twitch', 'youtube', 'kick'];
 
 export const DEFAULT_PLATFORM_COLORS = {
   discord: '#8B5CF6',
@@ -13,6 +13,7 @@ export const DEFAULT_PLATFORM_COLORS = {
   instagram: '#E4405F',
   twitch: '#9146FF',
   youtube: '#FF0000',
+  kick: '#53FC18',
 };
 
 const STORAGE_KEY = 'platformColors';

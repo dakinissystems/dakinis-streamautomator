@@ -10,6 +10,7 @@ import { CONTENT_PLATFORM_STATUS } from '../../content/infrastructure/ContentPla
 import { startPublicationWorker } from '../../../services/publicationQueueService.js';
 import { refreshIntegrationToken } from './integrationTokenService.js';
 import { publishToPlatform } from './platformPublisher.js';
+import { runAutomationForTrigger } from '../../automation/application/automationExecutor.js';
 
 function calculateNextRetry(retryCount) {
   const delays = [
@@ -73,8 +74,9 @@ async function handlePublicationJob(jobData) {
   contentPlatform.status = CONTENT_PLATFORM_STATUS.PUBLISHING;
   await contentPlatform.save();
 
+  let user = null;
   try {
-    const user = await User.findByPk(content.userId);
+    user = await User.findByPk(content.userId);
     if (!user) {
       throw new Error(`User ${content.userId} not found`);
     }
@@ -115,6 +117,19 @@ async function handlePublicationJob(jobData) {
         retryCount,
         error: error.message,
       });
+      if (user) {
+        runAutomationForTrigger(user, 'content.publication.failed', {
+          platform,
+          content,
+          title: content.title,
+          payload: { contentId, platform, error: error.message },
+        }).catch((automationErr) => {
+          logger.warn('Automation content.publication.failed failed', {
+            contentId,
+            error: automationErr.message,
+          });
+        });
+      }
     } else {
       contentPlatform.status = CONTENT_PLATFORM_STATUS.RETRYING;
       contentPlatform.errorMessage = error.message;

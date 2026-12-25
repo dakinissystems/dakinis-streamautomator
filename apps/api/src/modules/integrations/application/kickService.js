@@ -200,6 +200,39 @@ export class KickService {
     };
   }
 
+  /**
+   * Kick has no persistent feed post. Channel title/category is the stream destination.
+   * PATCH /public/v1/channels returns 204.
+   */
+  async updateChannelMetadata(accessToken, { streamTitle, categoryId } = {}) {
+    const body = {};
+    const title = String(streamTitle || '').trim();
+    if (title) body.stream_title = title.slice(0, 140);
+    if (categoryId != null && Number(categoryId) > 0) body.category_id = Number(categoryId);
+    if (!body.stream_title && body.category_id == null) {
+      throw new Error('Kick channel update needs a title or category');
+    }
+    await this.makeRequest('/channels', accessToken, { method: 'PATCH', body });
+    return { ok: true, streamTitle: body.stream_title || null };
+  }
+
+  /**
+   * Posts a chat message. Kick chat is ephemeral; this is not a lasting post.
+   */
+  async postChatMessage(accessToken, { content, broadcasterUserId }) {
+    const text = String(content || '').trim();
+    if (!text) throw new Error('Kick chat message is empty');
+    const body = {
+      content: text.slice(0, 500),
+      type: 'user',
+    };
+    if (broadcasterUserId != null && String(broadcasterUserId).trim()) {
+      body.broadcaster_user_id = Number(broadcasterUserId);
+    }
+    const data = await this.makeRequest('/chat', accessToken, { method: 'POST', body });
+    return data?.data || data || {};
+  }
+
   async subscribeLivestreamEvents(accessToken, { broadcasterUserId } = {}) {
     const body = {
       method: 'webhook',

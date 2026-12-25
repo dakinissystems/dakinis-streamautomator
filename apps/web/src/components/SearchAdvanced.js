@@ -20,7 +20,7 @@ const EMPTY_FILTERS = {};
 export function SearchAdvanced({ onSearch, onFilterChange, filters = EMPTY_FILTERS }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [enabledPlatforms, setEnabledPlatforms] = useState(['twitch', 'twitter', 'instagram', 'discord', 'youtube']);
+  const [enabledPlatforms, setEnabledPlatforms] = useState(['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick']);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -36,10 +36,10 @@ export function SearchAdvanced({ onSearch, onFilterChange, filters = EMPTY_FILTE
     const loadEnabledPlatforms = async () => {
       try {
         const res = await getEnabledPlatforms();
-        setEnabledPlatforms(res.data.platforms || ['twitch', 'twitter', 'instagram', 'discord', 'youtube']);
+        setEnabledPlatforms(res.data.platforms || ['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick']);
       } catch (err) {
         // Fallback to all platforms if error
-        setEnabledPlatforms(['twitch', 'twitter', 'instagram', 'discord', 'youtube']);
+        setEnabledPlatforms(['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick']);
       }
     };
     loadEnabledPlatforms();

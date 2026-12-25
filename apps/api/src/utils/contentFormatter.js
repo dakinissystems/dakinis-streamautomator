@@ -282,6 +282,20 @@ export function formatTwitchContent(content) {
 }
 
 /**
+ * Kick has no persistent post. Streams/events update the channel title;
+ * other types become a chat message capped at 500 characters.
+ */
+export function formatKickContent(content) {
+  const contentType = String(content?.contentType || '').trim().toLowerCase();
+  const title = String(content?.title || '').trim();
+  if (contentType === 'stream' || contentType === 'event') {
+    return { mode: 'channel', title: (title || 'Stream').slice(0, 140) };
+  }
+  const body = formatTwitchContent(content);
+  return { mode: 'chat', text: String(body || title || 'Kick').slice(0, 500) };
+}
+
+/**
  * Format YouTube video title and description based on contentType
  */
 export function formatYouTubeContent(content) {

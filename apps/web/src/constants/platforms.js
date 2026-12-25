@@ -1,10 +1,10 @@
 /**
  * Platform-related constants for the frontend
- * Must match backend PLATFORM_VALUES (twitch, twitter, instagram, discord, youtube)
+ * Must match backend PLATFORM_VALUES (twitch, twitter, instagram, discord, youtube, kick)
  */
 
 /** Canonical list of platform IDs for consistent ordering (e.g. admin dashboard). */
-export const PLATFORM_IDS = ['twitch', 'twitter', 'instagram', 'discord', 'youtube'];
+export const PLATFORM_IDS = ['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick'];
 
 /** Max characters for a single tweet (X/Twitter). */
 export const TWITTER_MAX_CHARS = 280;

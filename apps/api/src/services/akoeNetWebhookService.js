@@ -92,18 +92,20 @@ async function postAkoeNetWebhook(url, secret, payload) {
  * @param {import('sequelize').Model} content - Content instance
  */
 export async function notifyAkoeNetStreamScheduled(userId, content) {
-  if (!shouldNotifyAkoeNetSchedule(content)) return;
+  if (!shouldNotifyAkoeNetSchedule(content)) {
+    return { skipped: true, reason: 'not_stream_or_event' };
+  }
 
   const user = await User.findByPk(userId, {
     attributes: ['id', 'username', 'akoenetWebhookUrl', 'akoenetWebhookSecret', 'akoenetAnnounceChannelId'],
   });
   if (!user) {
     logger.warn('AkoeNet webhook: user not found', { userId });
-    return;
+    return { skipped: true, reason: 'user_not_found' };
   }
 
   const { url, secret } = resolveAkoenetWebhookAndSecret(user);
-  if (!url || !secret) return;
+  if (!url || !secret) return { skipped: true, reason: 'no_akoenet_webhook' };
 
   const platforms = Array.isArray(content.platforms) ? content.platforms : [];
   const platform = pickPrimaryPlatform(platforms);
@@ -124,7 +126,7 @@ export async function notifyAkoeNetStreamScheduled(userId, content) {
   const scheduled = content.scheduledFor instanceof Date ? content.scheduledFor : new Date(content.scheduledFor);
   if (isNaN(scheduled.getTime())) {
     logger.warn('AkoeNet webhook: invalid scheduledFor', { contentId: content.id });
-    return;
+    return { ok: false, error: 'invalid_scheduled_for' };
   }
 
   const slug = user.username;
@@ -150,9 +152,10 @@ export async function notifyAkoeNetStreamScheduled(userId, content) {
   }
 
   const ok = await postAkoeNetWebhook(url, secret, payload);
-  if (!ok) return;
+  if (!ok) return { ok: false, error: 'akoenet_webhook_failed' };
 
   logger.info('AkoeNet webhook sent', { contentId: content.id, userId, webhook_event: 'schedule' });
+  return { ok: true };
 }
 
 /**

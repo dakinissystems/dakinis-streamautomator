@@ -328,6 +328,8 @@
     "publicationRetried": "Reintento iniciado para destinos que no se publicaron",
     "retryPublicationFailed": "Error al reintentar la publicación",
     "failedPublications": "Publicaciones fallidas: {count}",
+    "failedAutomations": "Automatizaciones fallidas: {count}",
+    "openAutomation": "Abrir automatización",
     "twitchPublishMissing": "Twitch no está conectado para publicar. Los envíos fallidos seguirán fallando hasta que lo conectes.",
     "twitterTokenMissing": "X (Twitter) está vinculado pero falta el token. Vuelve a conectarlo antes de reintentar.",
     "openPlatforms": "Abrir plataformas",

@@ -63,6 +63,16 @@ export async function toggleAutomationRule(id, enabled) {
   return data;
 }
 
+export async function dryRunAutomationRule(id) {
+  const { data } = await apiClient.post(`/automation/rules/${id}/dry-run`);
+  return data;
+}
+
+export async function postLocalObsEvents(events) {
+  const { data } = await apiClient.post('/automation/local-obs-events', { events });
+  return data;
+}
+
 export async function getWorkspaceWidgets() {
   const { data } = await apiClient.get('/workspace/widgets');
   return data;

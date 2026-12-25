@@ -133,7 +133,7 @@ export default function SettingsPlatformsRow({
       )}
       {key === 'kick' && connected && (
         <p className="text-xs text-green-600 dark:text-green-400 pl-8">
-          {t('settings.kickConnectedHint') || 'Connected for live status and Kick webhooks.'}
+          {t('settings.kickConnectedHint') || 'Connected for live status, channel title, and Kick chat.'}
         </p>
       )}
       {key === 'kick' && !connected && (

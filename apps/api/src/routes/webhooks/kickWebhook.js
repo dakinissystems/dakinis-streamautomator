@@ -7,20 +7,8 @@ import { User } from '../../modules/users/infrastructure/models.js';
 import { Integration } from '../../modules/integrations/infrastructure/models.js';
 import { KickService } from '../../modules/integrations/application/kickService.js';
 import { handleStreamStarted, handleStreamEnded } from '../../services/platformIntegrationService.js';
+import { rememberWebhookMessage } from '../../modules/integrations/application/webhookIdempotency.js';
 import logger from '../../utils/logger.js';
-
-const processedMessageIds = new Map();
-const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
-
-function rememberMessageId(id) {
-  const now = Date.now();
-  for (const [key, ts] of processedMessageIds) {
-    if (now - ts > IDEMPOTENCY_TTL_MS) processedMessageIds.delete(key);
-  }
-  if (processedMessageIds.has(id)) return false;
-  processedMessageIds.set(id, now);
-  return true;
-}
 
 function rawBodyToString(raw) {
   if (Buffer.isBuffer(raw)) return raw.toString('utf8');
@@ -61,7 +49,11 @@ export async function handleKickWebhook(req, res) {
       return res.status(401).json({ error: 'invalid_signature' });
     }
 
-    if (messageId && !rememberMessageId(messageId)) {
+    if (messageId && !(await rememberWebhookMessage({
+      provider: 'kick',
+      messageId,
+      eventType,
+    }))) {
       return res.status(200).json({ ok: true, duplicate: true });
     }
 

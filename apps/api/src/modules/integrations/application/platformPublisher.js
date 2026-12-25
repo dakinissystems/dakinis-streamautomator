@@ -19,6 +19,7 @@ import {
   formatYouTubeContent,
   formatInstagramContent,
   formatTwitchContent,
+  formatKickContent,
 } from '../../../utils/contentFormatter.js';
 import { resolveMediaUrls } from '../../content/application/scheduler.js';
 import { TwitchService } from './twitchService.js';
@@ -26,6 +27,7 @@ import { enqueueDiscordSync } from '../../../services/discordQueueService.js';
 import platformConfigService from '../../system/application/platformConfigService.js';
 import { refreshIntegrationToken } from './integrationTokenService.js';
 import { publishToInstagram } from './instagramGraphService.js';
+import { KickService } from './kickService.js';
 
 async function getAccessToken(userId, platform) {
   const integration = await Integration.findOne({
@@ -193,6 +195,25 @@ export async function publishToPlatform(content, platform, user) {
         videoId: video.videoId,
         url: video.url,
       };
+    } else if (platform === 'kick') {
+      const kick = new KickService();
+      const formatted = formatKickContent(content);
+      if (formatted.mode === 'channel') {
+        await kick.updateChannelMetadata(accessToken, { streamTitle: formatted.title });
+        result.externalId = providerUserId;
+        result.metadata = { channelId: providerUserId, streamTitle: formatted.title, mode: 'channel' };
+      } else {
+        const chat = await kick.postChatMessage(accessToken, {
+          content: formatted.text,
+          broadcasterUserId: providerUserId,
+        });
+        result.externalId = chat?.message_id || chat?.id || providerUserId;
+        result.metadata = {
+          channelId: providerUserId,
+          messageId: chat?.message_id || chat?.id || null,
+          mode: 'chat',
+        };
+      }
     } else if (platform === 'instagram') {
       if (mediaItems.length === 0) {
         throw new Error('Instagram requires at least one media file');

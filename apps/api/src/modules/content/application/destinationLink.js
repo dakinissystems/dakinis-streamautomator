@@ -12,6 +12,10 @@ export function destinationLinkError(platform, { integration, user } = {}) {
     if (integration?.refreshToken) return null;
     return 'youtube not linked. Connect youtube in Settings.';
   }
+  if (name === 'kick') {
+    if (integration?.accessToken || integration?.refreshToken) return null;
+    return 'Kick not linked. Connect Kick in Settings.';
+  }
   const accessToken = integration?.accessToken
     || (name === 'twitter' ? user?.twitterAccessToken : null)
     || (name === 'discord' ? user?.discordAccessToken : null);

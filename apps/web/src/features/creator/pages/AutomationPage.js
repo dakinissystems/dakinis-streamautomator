@@ -4,9 +4,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Zap, ToggleLeft, ToggleRight, Plus, Pencil, Trash2, History } from 'lucide-react';
+import { Zap, ToggleLeft, ToggleRight, Plus, Pencil, Trash2, History, Play } from 'lucide-react';
 import {
   deleteAutomationRule,
+  dryRunAutomationRule,
   getAutomationCatalog,
   getAutomationRules,
   getAutomationRuns,
@@ -19,6 +20,10 @@ const TRIGGER_LABELS = {
   'stream.started': 'Directo iniciado',
   'stream.scheduled': 'Contenido programado',
   'stream.ended': 'Directo terminado',
+  'content.publication.failed': 'Publicación fallida',
+  'twitch.follow': 'Follow de Twitch',
+  'twitch.subscription': 'Suscripción de Twitch',
+  'obs.scene.changed': 'Cambio de escena OBS',
 };
 
 function formatRunTime(value) {
@@ -28,6 +33,44 @@ function formatRunTime(value) {
   } catch {
     return String(value);
   }
+}
+
+const DRY_RUN_REASONS = {
+  no_discord_webhook: 'Falta el webhook de Discord en Ajustes',
+  no_akoenet_server: 'Falta el servidor AkoeNet en Ajustes',
+  no_akoenet_webhook: 'Falta el webhook o el secreto de AkoeNet',
+  no_platform_auth: 'La cuenta no está vinculada a Dakinis',
+  internal_not_configured: 'La plataforma Dakinis no está configurada en este entorno',
+  unknown_action: 'Acción no soportada',
+  needs_scheduled_stream_or_event: 'Solo avisa si el contenido es un stream o un evento',
+};
+
+const EXTERNAL_ACTIONS = new Set(['discord.announce', 'akoenet.assistant', 'akoenet.schedule_notify']);
+
+function formatDryRunSummary(preview) {
+  const actions = Array.isArray(preview?.actions) ? preview.actions : [];
+  if (actions.length === 0) return 'Esta regla no tiene acciones.';
+  const parts = actions.map((item) => {
+    const label = item.action || 'acción';
+    if (item.wouldRun) {
+      const note = DRY_RUN_REASONS[item.reason];
+      return note ? `${label}: se ejecutaría (${note})` : `${label}: se ejecutaría`;
+    }
+    return `${label}: no se ejecutaría (${DRY_RUN_REASONS[item.reason] || item.reason || 'omitida'})`;
+  });
+  if (!preview?.enabled) {
+    return `La regla está desactivada. Si la activas: ${parts.join(' · ')}`;
+  }
+  return parts.join(' · ');
+}
+
+function runStatusLabel(status) {
+  if (status === 'dry_run') return 'prueba';
+  if (status === 'received') return 'recibido';
+  if (status === 'executed' || status === 'ok') return 'ejecutada';
+  if (status === 'confirmed') return 'confirmada';
+  if (status === 'error') return 'error';
+  return status || 'error';
 }
 
 export default function AutomationPage() {
@@ -98,11 +141,30 @@ export default function AutomationPage() {
   };
 
   const onToggle = async (rule) => {
+    const turningOn = !rule.enabled;
+    const hasExternal = (rule.actions || []).some((action) => EXTERNAL_ACTIONS.has(action?.type));
+    if (turningOn && hasExternal) {
+      const ok = window.confirm(
+        'Esta regla puede avisar en Discord o AkoeNet cuando ocurra el evento. ¿Activarla?'
+      );
+      if (!ok) return;
+    }
     try {
-      await toggleAutomationRule(rule.id, !rule.enabled);
+      await toggleAutomationRule(rule.id, turningOn);
       load();
     } catch (err) {
       toast.error(err.response?.data?.error || 'Error');
+    }
+  };
+
+  const onDryRun = async (rule) => {
+    try {
+      const preview = await dryRunAutomationRule(rule.id);
+      setSelectedRuleId(rule.id);
+      toast.success(formatDryRunSummary(preview));
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'No se pudo probar la regla');
     }
   };
 
@@ -149,7 +211,7 @@ export default function AutomationPage() {
       </div>
 
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-        Constructor visual IF/THEN: cuando ocurre un evento del stream, ejecuta acciones en AkoeNet, Discord y la plataforma Dakinis.
+        Constructor visual IF/THEN: cuando ocurre un evento del stream, ejecuta acciones en AkoeNet, Discord y la plataforma Dakinis. Pulsa Probar para ver el resultado sin enviar avisos.
       </p>
 
       {(creating || editing) && (
@@ -185,6 +247,15 @@ export default function AutomationPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onDryRun(rule)}
+                    className="p-2 text-gray-500 hover:text-accent"
+                    aria-label="Probar regla"
+                    title="Probar sin ejecutar"
+                  >
+                    <Play className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSelectedRuleId((prev) => (prev === rule.id ? null : rule.id))}
@@ -228,7 +299,7 @@ export default function AutomationPage() {
         </div>
         {filteredRuns.length === 0 ? (
           <p className="text-sm text-gray-500">
-            Aún no hay ejecuciones registradas. Se guardan cuando una regla dispara acciones.
+            Aún no hay ejecuciones. Pulsa Probar en una regla para ver qué haría, sin enviar avisos.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -241,14 +312,25 @@ export default function AutomationPage() {
                   <span className="font-medium text-gray-900 dark:text-gray-100">
                     {ruleNameById[run.ruleId] || `Regla #${run.ruleId}`}
                   </span>
-                  <span className={run.status === 'ok' ? 'text-emerald-600' : 'text-red-500'}>
-                    {run.status}
+                  <span className={
+                    run.status === 'confirmed' || run.status === 'ok'
+                      ? 'text-emerald-600'
+                      : run.status === 'dry_run' || run.status === 'received' || run.status === 'executed'
+                        ? 'text-amber-600'
+                        : 'text-red-500'
+                  }>
+                    {runStatusLabel(run.status)}
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {TRIGGER_LABELS[run.triggerType] || run.triggerType} · {formatRunTime(run.createdAt)}
                   {run.error ? ` · ${run.error}` : ''}
                 </p>
+                {run.status === 'dry_run' && run.result ? (
+                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
+                    {formatDryRunSummary(run.result)}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
