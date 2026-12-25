@@ -18,7 +18,7 @@ const CONTENT_TYPES = [
   { id: 'reel', name: 'Reel' },
 ];
 
-const ALL_PLATFORM_IDS = ['twitch', 'twitter', 'instagram', 'discord', 'youtube'];
+const ALL_PLATFORM_IDS = ['twitch', 'twitter', 'instagram', 'discord', 'youtube', 'kick'];
 
 const LOCAL_TEMPLATES_KEY = 'contentTemplates';
 

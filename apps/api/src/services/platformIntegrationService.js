@@ -8,7 +8,9 @@ import { dakinisInternalFetch, isDakinisInternalConfigured } from '../lib/dakini
 import { buildPublicStreamerShareUrl } from '../utils/publicStreamerShareUrl.js';
 import { StreamTimelineEvent } from '../modules/content/infrastructure/models.js';
 import { runAutomationForTrigger } from '../modules/automation/application/automationExecutor.js';
+import AutomationRule from '../modules/automation/infrastructure/AutomationRule.model.js';
 import { startDirectorForStream, endActiveDirectorSession } from '../modules/automation/application/directorService.js';
+import { announceStreamStarted } from '../utils/discordAnnounce.js';
 
 export const PLATFORM_EVENTS = {
   STREAM_SCHEDULED: 'stream.scheduled',
@@ -151,10 +153,25 @@ export async function handleStreamStarted(user, opts = {}) {
     userId: platformUserId(user),
   });
 
-  await dispatchAssistantStreamEvent(user, 'stream.started', payload);
+  let enabledStartRules = [];
+  try {
+    enabledStartRules = await AutomationRule.findAll({
+      where: { userId: user.id, enabled: true, triggerType: 'stream.started' },
+    });
+  } catch (err) {
+    logger.warn('Could not load stream.started automation rules', { error: err.message, userId: user.id });
+  }
+  const ruleActions = enabledStartRules.flatMap((rule) => (Array.isArray(rule.actions) ? rule.actions : []));
+  const ruleAnnouncesDiscord = ruleActions.some((action) => action?.type === 'discord.announce');
+  const ruleSendsNotification = ruleActions.some((action) => action?.type === 'platform.notification');
+  const ruleAnnouncesAkoeNet = ruleActions.some((action) => action?.type === 'akoenet.assistant');
+
+  const akoenet = ruleAnnouncesAkoeNet
+    ? { skipped: true, reason: 'handled_by_automation' }
+    : await dispatchAssistantStreamEvent(user, 'stream.started', payload);
 
   const platformUid = platformUserId(user);
-  if (platformUid) {
+  if (platformUid && !ruleSendsNotification) {
     await sendPlatformNotification(platformUid, {
       title: 'Directo iniciado',
       body: title,
@@ -165,13 +182,13 @@ export async function handleStreamStarted(user, opts = {}) {
   await runAutomationForTrigger(user, 'stream.started', { payload, note, title, platform });
 
   const webhookUrl = user.discordAnnounceWebhookUrl?.trim();
-  if (webhookUrl) {
+  if (webhookUrl && !ruleAnnouncesDiscord) {
     await announceStreamStarted(webhookUrl, note || title);
   }
 
   const director = await startDirectorForStream(user, { title, platform, note });
 
-  return { timeline: true, director };
+  return { timeline: true, director, akoenet };
 }
 
 export async function handleStreamEnded(user, opts = {}) {

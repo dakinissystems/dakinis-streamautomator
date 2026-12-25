@@ -1,5 +1,5 @@
 /**
- * Twitch EventSub webhook handler (channel.cheer, stream.online, stream.offline).
+ * Twitch EventSub webhook handler (cheer, live, follow, subscribe).
  * Must use express.raw({ type: 'application/json' }) so we can verify HMAC and parse body.
  */
 
@@ -9,6 +9,7 @@ import { TwitchBitEvent, TwitchEventSubSubscription } from '../modules/integrati
 import {
   findPendingEventSubRow,
   handleTwitchLiveNotification,
+  handleTwitchEngagementNotification,
 } from '../modules/integrations/application/twitchEventSubService.js';
 
 const HMAC_PREFIX = 'sha256=';
@@ -130,6 +131,19 @@ export async function handleTwitchEventSub(req, res) {
       });
     } catch (err) {
       logger.error('Twitch live EventSub handler failed', { error: err.message, subscriptionType });
+    }
+  }
+
+  if (subscriptionType === 'channel.follow' || subscriptionType === 'channel.subscribe') {
+    try {
+      await handleTwitchEngagementNotification({
+        messageId: msgId,
+        subscriptionType,
+        event: payload.event,
+        condition: payload.subscription?.condition,
+      });
+    } catch (err) {
+      logger.error('Twitch engagement EventSub handler failed', { error: err.message, subscriptionType });
     }
   }
 

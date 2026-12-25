@@ -18,6 +18,7 @@ import { devCatchLog } from './utils/devCatchLog';
 import AppFooter from './components/AppFooter';
 import CommandPalette, { useCommandPaletteShortcut } from './components/CommandPalette';
 import { dakinisMinimalShell, dakinisOverlayShell } from './lib/appShell';
+import LocalObsAutomationBridge from './features/obs/useLocalObsAutomationBridge.js';
 
 const PUBLIC_PAGES_WITH_OWN_FOOTER = ['/', '/pricing', '/privacy', '/terms', '/legal-notice', '/aviso-legal', '/faq'];
 
@@ -507,6 +508,7 @@ function AppContent() {
   return (
     <>
       <Toaster position="top-right" />
+      <LocalObsAutomationBridge enabled={Boolean(user && !user.isAdmin)} />
       {!overlayShell && (
         <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
       )}

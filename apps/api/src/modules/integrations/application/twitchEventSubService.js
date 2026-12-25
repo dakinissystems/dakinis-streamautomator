@@ -1,5 +1,5 @@
 /**
- * Twitch EventSub subscriptions: bits + stream online/offline.
+ * Twitch EventSub subscriptions: bits, live, follow and subscribe.
  * One row per (broadcasterUserId, subscriptionType).
  */
 
@@ -10,26 +10,33 @@ import { User } from '../../users/infrastructure/models.js';
 import { StreamTimelineEvent } from '../../content/infrastructure/models.js';
 import { twitchService } from './twitchService.js';
 import { handleStreamStarted, handleStreamEnded } from '../../../services/platformIntegrationService.js';
+import { runAutomationForTrigger } from '../../automation/application/automationExecutor.js';
 import { clearLiveStatusCache } from './liveStatusService.js';
+import { rememberWebhookMessage } from './webhookIdempotency.js';
 import logger from '../../../utils/logger.js';
 
 export const EVENTSUB_TYPES = [
   { type: 'channel.cheer', version: '1' },
   { type: 'stream.online', version: '1' },
   { type: 'stream.offline', version: '1' },
+  { type: 'channel.follow', version: '2' },
+  { type: 'channel.subscribe', version: '1' },
 ];
 
-const seenMessageIds = new Map();
-const SEEN_TTL_MS = 10 * 60 * 1000;
-
-function rememberMessage(messageId) {
-  const now = Date.now();
-  for (const [id, at] of seenMessageIds) {
-    if (now - at > SEEN_TTL_MS) seenMessageIds.delete(id);
+export function eventSubCondition(broadcasterUserId, type) {
+  const id = String(broadcasterUserId);
+  if (type === 'channel.follow') {
+    return { moderator_user_id: id };
   }
-  if (seenMessageIds.has(messageId)) return false;
-  seenMessageIds.set(messageId, now);
-  return true;
+  return {};
+}
+
+async function rememberMessage(messageId, eventType) {
+  return rememberWebhookMessage({
+    provider: 'twitch-eventsub',
+    messageId,
+    eventType,
+  });
 }
 
 function callbackUrl() {
@@ -60,7 +67,14 @@ async function ensureOneSubscription(broadcasterUserId, type, version) {
     status: 'pending',
   });
   // Keep subscriptionId null until Twitch challenge; verification looks up the pending row.
-  await twitchService.createEventSubSubscription(id, callbackUrl(), secret, type, version);
+  await twitchService.createEventSubSubscription(
+    id,
+    callbackUrl(),
+    secret,
+    type,
+    version,
+    eventSubCondition(id, type)
+  );
   logger.info('Twitch EventSub subscription requested', { broadcasterUserId: id, type });
   return row;
 }
@@ -133,7 +147,7 @@ async function recentlyLogged(userId, type, platform) {
 }
 
 export async function handleTwitchLiveNotification({ messageId, subscriptionType, event, condition }) {
-  if (messageId && !rememberMessage(messageId)) {
+  if (messageId && !(await rememberMessage(messageId, subscriptionType))) {
     return { skipped: true, reason: 'duplicate_message' };
   }
 
@@ -164,6 +178,55 @@ export async function handleTwitchLiveNotification({ messageId, subscriptionType
     }
     await handleStreamEnded(user, { platform: 'twitch', source: 'twitch-eventsub' });
     return { ok: true, action: 'ended' };
+  }
+
+  return { skipped: true, reason: 'unhandled_type' };
+}
+
+export async function handleTwitchEngagementNotification({ messageId, subscriptionType, event, condition }) {
+  if (messageId && !(await rememberMessage(messageId, subscriptionType))) {
+    return { skipped: true, reason: 'duplicate_message' };
+  }
+
+  const broadcasterUserId =
+    event?.broadcaster_user_id || condition?.broadcaster_user_id;
+  if (!broadcasterUserId) return { skipped: true, reason: 'missing_broadcaster' };
+
+  const user = await findUserForBroadcaster(broadcasterUserId);
+  if (!user) {
+    logger.debug('Twitch engagement EventSub: no user for broadcaster', { broadcasterUserId });
+    return { skipped: true, reason: 'user_not_found' };
+  }
+
+  const follower = String(event?.user_name || event?.user_login || '').trim();
+  if (subscriptionType === 'channel.follow') {
+    await runAutomationForTrigger(user, 'twitch.follow', {
+      platform: 'twitch',
+      title: follower || 'Nuevo follow',
+      note: follower ? `${follower} te ha seguido` : 'Nuevo follow',
+      payload: {
+        userId: event?.user_id || null,
+        userLogin: event?.user_login || null,
+        userName: event?.user_name || null,
+      },
+    });
+    return { ok: true, action: 'follow' };
+  }
+
+  if (subscriptionType === 'channel.subscribe') {
+    await runAutomationForTrigger(user, 'twitch.subscription', {
+      platform: 'twitch',
+      title: follower || 'Nueva suscripción',
+      note: follower ? `${follower} se ha suscrito` : 'Nueva suscripción',
+      payload: {
+        userId: event?.user_id || null,
+        userLogin: event?.user_login || null,
+        userName: event?.user_name || null,
+        tier: event?.tier || null,
+        isGift: Boolean(event?.is_gift),
+      },
+    });
+    return { ok: true, action: 'subscribe' };
   }
 
   return { skipped: true, reason: 'unhandled_type' };

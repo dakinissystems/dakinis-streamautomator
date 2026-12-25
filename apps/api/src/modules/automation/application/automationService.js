@@ -2,6 +2,7 @@ import AutomationRule from '../infrastructure/AutomationRule.model.js';
 import {
   listSupportedAutomationActions,
   listAutomationRuns,
+  dryRunAutomationRule,
 } from './automationExecutor.js';
 import {
   syncAutomationRuleToStream,
@@ -13,7 +14,15 @@ import {
 import { publishPlatformOutbox } from '../../../lib/platformOutbox.js';
 import User from '../../users/infrastructure/User.model.js';
 
-const TRIGGER_TYPES = ['stream.started', 'stream.scheduled', 'stream.ended'];
+const TRIGGER_TYPES = [
+  'stream.started',
+  'stream.scheduled',
+  'stream.ended',
+  'content.publication.failed',
+  'twitch.follow',
+  'twitch.subscription',
+  'obs.scene.changed',
+];
 
 async function refreshHubStreamSummary(userId) {
   try {
@@ -140,7 +149,7 @@ export async function seedDefaultRules(userId) {
   const created = await AutomationRule.bulkCreate([
     {
       userId,
-      name: 'Go live → Discord + AkoeNet',
+      name: 'Go live → Discord',
       enabled: true,
       triggerType: 'stream.started',
       triggerConfig: null,
@@ -173,6 +182,10 @@ const TRIGGER_LABELS = {
   'stream.started': 'Cuando empieza el directo',
   'stream.scheduled': 'Cuando programas contenido',
   'stream.ended': 'Cuando termina el directo',
+  'content.publication.failed': 'Cuando falla una publicación',
+  'twitch.follow': 'Cuando alguien te sigue en Twitch',
+  'twitch.subscription': 'Cuando alguien se suscribe en Twitch',
+  'obs.scene.changed': 'Cuando OBS cambia de escena',
 };
 
 const ACTION_CATALOG = [
@@ -244,4 +257,12 @@ export async function listRuleRuns(userId, opts = {}) {
     error: r.error,
     createdAt: r.createdAt,
   }));
+}
+
+/**
+ * @param {object} user
+ * @param {number|string} ruleId
+ */
+export async function dryRunRule(user, ruleId) {
+  return dryRunAutomationRule(user, ruleId);
 }

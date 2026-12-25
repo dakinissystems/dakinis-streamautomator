@@ -39,6 +39,7 @@ import Membership from '../modules/tenants/infrastructure/Membership.model.js';
 import AutomationRule from '../modules/automation/infrastructure/AutomationRule.model.js';
 import AutomationRun from '../modules/automation/infrastructure/AutomationRun.model.js';
 import StreamDirectorSession from '../modules/automation/infrastructure/StreamDirectorSession.model.js';
+import PlatformWebhookEvent from '../modules/integrations/infrastructure/PlatformWebhookEvent.model.js';
 
 // 👤 User and 📝 Content are now defined in module infrastructure files.
 
@@ -176,4 +177,5 @@ export {
   AutomationRule,
   AutomationRun,
   StreamDirectorSession,
+  PlatformWebhookEvent,
 };

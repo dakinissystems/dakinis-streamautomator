@@ -328,6 +328,8 @@
     "publicationRetried": "Retry started for destinations that had not published",
     "retryPublicationFailed": "Failed to retry publication",
     "failedPublications": "Failed publications: {count}",
+    "failedAutomations": "Failed automations: {count}",
+    "openAutomation": "Open automation",
     "twitchPublishMissing": "Twitch is not connected for publishing. Failed posts will keep failing until you connect it.",
     "twitterTokenMissing": "X (Twitter) is linked but the access token is missing. Reconnect it before retrying posts.",
     "openPlatforms": "Open platforms",

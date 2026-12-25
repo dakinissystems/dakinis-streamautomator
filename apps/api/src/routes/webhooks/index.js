@@ -107,7 +107,7 @@ async function handleCreateEvent(req, res) {
 
     const content = (req.body?.content ?? title).trim().slice(0, 10000);
     const platforms = Array.isArray(req.body?.platforms) && req.body.platforms.length > 0
-      ? req.body.platforms.filter((p) => ['twitch', 'twitter', 'discord', 'youtube', 'instagram'].includes(p))
+      ? req.body.platforms.filter((p) => ['twitch', 'twitter', 'discord', 'youtube', 'instagram', 'kick'].includes(p))
       : ['twitch'];
 
     const contentData = {

@@ -5,6 +5,7 @@ import { cancelContent, getRouletteState, rouletteSpin, rouletteReset, getPollSt
 import { apiClient } from '../shared/api/client';
 import { getConnectedAccounts } from '../features/account/api';
 import { dashboardIntegrationIssues, frontendRetryBlockReason } from '../features/account/integrationHealth';
+import { getAutomationRuns } from '../features/creator/api/creatorApi.js';
 import { getTwitchDashboardStats, getTwitchSubs, getTwitchBits, getTwitchDonations } from '../features/twitchBits/api';
 import { io } from 'socket.io-client';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -86,7 +87,7 @@ function getDashboardPlatformIcon(platform, size = 'w-5 h-5') {
 }
 
 function getDashboardPlatformLabel(platform) {
-  const labels = { twitch: 'Twitch', twitter: 'Twitter', instagram: 'Instagram', discord: 'Discord', youtube: 'YouTube' };
+  const labels = { twitch: 'Twitch', twitter: 'Twitter', instagram: 'Instagram', discord: 'Discord', youtube: 'YouTube', kick: 'Kick' };
   return labels[platform] || platform;
 }
 
@@ -144,6 +145,7 @@ const Dashboard = ({ user, token, ...props }) => {
   const [liveStatus, setLiveStatus] = useState({ live: false, liveOnTwitch: false, liveOnKick: false });
   const [retryingId, setRetryingId] = useState(null);
   const [accountHealth, setAccountHealth] = useState(null);
+  const [failedAutomationCount, setFailedAutomationCount] = useState(0);
   const [calendarView, setCalendarView] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'day' : 'week'
   );
@@ -218,6 +220,23 @@ const Dashboard = ({ user, token, ...props }) => {
       })
       .catch(() => {
         if (!cancelled) setAccountHealth(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, token]);
+
+  useEffect(() => {
+    if (!user || user.isAdmin) return undefined;
+    let cancelled = false;
+    getAutomationRuns({ limit: 20 })
+      .then((items) => {
+        if (!cancelled) {
+          setFailedAutomationCount(items.filter((run) => run.status === 'error').length);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailedAutomationCount(0);
       });
     return () => {
       cancelled = true;
@@ -971,6 +990,21 @@ const Dashboard = ({ user, token, ...props }) => {
             </button>
           </div>
         ))}
+        {!user?.isAdmin && failedAutomationCount > 0 && (
+          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-amber-900 dark:text-amber-200">
+              {t('dashboard.failedAutomations', { count: failedAutomationCount })
+                || `${failedAutomationCount} automation(s) failed`}
+            </p>
+            <button
+              type="button"
+              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
+              onClick={() => navigate('/automation')}
+            >
+              {t('dashboard.openAutomation') || 'Open automation'}
+            </button>
+          </div>
+        )}
         {!user?.isAdmin && contents.some((c) => c.status === 'failed' || c.status === 'retrying') && (
           <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-amber-900 dark:text-amber-200">

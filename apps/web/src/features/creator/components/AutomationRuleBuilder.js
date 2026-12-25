@@ -65,6 +65,10 @@ const TRIGGER_COLORS = {
   'stream.started': 'from-rose-500/20 to-orange-500/10 border-rose-400/40',
   'stream.scheduled': 'from-sky-500/20 to-blue-500/10 border-sky-400/40',
   'stream.ended': 'from-violet-500/20 to-purple-500/10 border-violet-400/40',
+  'content.publication.failed': 'from-amber-500/20 to-orange-500/10 border-amber-400/40',
+  'twitch.follow': 'from-purple-500/20 to-fuchsia-500/10 border-purple-400/40',
+  'twitch.subscription': 'from-indigo-500/20 to-violet-500/10 border-indigo-400/40',
+  'obs.scene.changed': 'from-emerald-500/20 to-teal-500/10 border-emerald-400/40',
 };
 
 function FlowConnector() {
@@ -82,6 +86,7 @@ export default function AutomationRuleBuilder({ rule, onSaved, onCancel }) {
   const [name, setName] = useState(rule?.name || '');
   const [triggerType, setTriggerType] = useState(rule?.triggerType || 'stream.started');
   const [platform, setPlatform] = useState(rule?.triggerConfig?.platform || '');
+  const [sceneName, setSceneName] = useState(rule?.triggerConfig?.sceneName || '');
   const [actions, setActions] = useState(
     Array.isArray(rule?.actions) && rule.actions.length > 0 ? rule.actions : [{ ...EMPTY_ACTION }],
   );
@@ -128,7 +133,12 @@ export default function AutomationRuleBuilder({ rule, onSaved, onCancel }) {
       const body = {
         name: name.trim() || 'Nueva regla',
         triggerType,
-        triggerConfig: platform.trim() ? { platform: platform.trim() } : null,
+        triggerConfig: (() => {
+          const cfg = {};
+          if (platform.trim()) cfg.platform = platform.trim();
+          if (triggerType === 'obs.scene.changed' && sceneName.trim()) cfg.sceneName = sceneName.trim();
+          return Object.keys(cfg).length ? cfg : null;
+        })(),
         actions: actions.filter((a) => a.type),
         enabled,
       };
@@ -211,6 +221,15 @@ export default function AutomationRuleBuilder({ rule, onSaved, onCancel }) {
             placeholder="Filtro plataforma (opcional): twitch, discord…"
             className="w-full px-2 py-1.5 rounded-lg border border-gray-300/80 dark:border-gray-600 bg-white/80 dark:bg-gray-900 text-xs"
           />
+          {triggerType === 'obs.scene.changed' ? (
+            <input
+              type="text"
+              value={sceneName}
+              onChange={(e) => setSceneName(e.target.value)}
+              placeholder="Solo si la escena es (opcional)"
+              className="w-full mt-2 px-2 py-1.5 rounded-lg border border-gray-300/80 dark:border-gray-600 bg-white/80 dark:bg-gray-900 text-xs"
+            />
+          ) : null}
         </div>
 
         <FlowConnector />

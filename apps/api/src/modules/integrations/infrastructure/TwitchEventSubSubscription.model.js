@@ -11,7 +11,7 @@ const TwitchEventSubSubscription = sequelize.define('TwitchEventSubSubscription'
     type: DataTypes.STRING,
     allowNull: false,
     defaultValue: 'channel.cheer',
-    comment: 'EventSub type: channel.cheer, stream.online, stream.offline',
+    comment: 'EventSub type: channel.cheer, stream.online, stream.offline, channel.follow, channel.subscribe',
   },
   subscriptionId: {
     type: DataTypes.STRING,
