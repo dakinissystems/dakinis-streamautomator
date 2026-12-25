@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { getDiscordDashboardStats } from '../features/discord/api';
 import { cancelContent, getRouletteState, rouletteSpin, rouletteReset, getPollState, createPoll, openPoll, closePoll, resetPoll, awardPollPrizes, refundPollPrizes } from '../features/scheduler/api';
 import { apiClient } from '../shared/api/client';
+import { getConnectedAccounts } from '../features/account/api';
+import { dashboardIntegrationIssues, frontendRetryBlockReason } from '../features/account/integrationHealth';
 import { getTwitchDashboardStats, getTwitchSubs, getTwitchBits, getTwitchDonations } from '../features/twitchBits/api';
 import { io } from 'socket.io-client';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -141,6 +143,7 @@ const Dashboard = ({ user, token, ...props }) => {
   const [pollCommands, setPollCommands] = useState([]);
   const [liveStatus, setLiveStatus] = useState({ live: false, liveOnTwitch: false, liveOnKick: false });
   const [retryingId, setRetryingId] = useState(null);
+  const [accountHealth, setAccountHealth] = useState(null);
   const [calendarView, setCalendarView] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'day' : 'week'
   );
@@ -205,6 +208,21 @@ const Dashboard = ({ user, token, ...props }) => {
   useEffect(() => {
     void fetchContents();
   }, [fetchContents]);
+
+  useEffect(() => {
+    if (!user || user.isAdmin) return undefined;
+    let cancelled = false;
+    getConnectedAccounts()
+      .then((data) => {
+        if (!cancelled) setAccountHealth(data);
+      })
+      .catch(() => {
+        if (!cancelled) setAccountHealth(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, token]);
 
   useEffect(() => {
     if (!user || user.isAdmin) return undefined;
@@ -429,6 +447,16 @@ const Dashboard = ({ user, token, ...props }) => {
   }, [token, t, fetchContents]);
 
   const handleRetryContent = useCallback(async (contentId) => {
+    const content = contents.find((item) => item.id === contentId) || selectedContent;
+    const retryBlock = frontendRetryBlockReason(content?.platforms, accountHealth);
+    if (retryBlock === 'twitch-publish') {
+      toast.error(t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.');
+      return;
+    }
+    if (retryBlock === 'twitter-token') {
+      toast.error(t('dashboard.twitterTokenMissing') || 'X (Twitter) is linked but the access token is missing. Reconnect it before retrying posts.');
+      return;
+    }
     setRetryingId(contentId);
     try {
       await apiClient.post(`/content/${contentId}/retry`, {}, {
@@ -443,7 +471,7 @@ const Dashboard = ({ user, token, ...props }) => {
     } finally {
       setRetryingId(null);
     }
-  }, [token, t, fetchContents]);
+  }, [token, t, fetchContents, contents, selectedContent, accountHealth]);
 
   const handleCancelContent = useCallback(async (contentId) => {
     if (!window.confirm(t('dashboard.cancelPublicationConfirm') || 'Cancel this scheduled publication? It will not be published.')) return;
@@ -924,6 +952,25 @@ const Dashboard = ({ user, token, ...props }) => {
           />
         )}
 
+        {!user?.isAdmin && dashboardIntegrationIssues(accountHealth).map((issue) => (
+          <div
+            key={issue.id}
+            className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="text-sm text-amber-900 dark:text-amber-200">
+              {issue.id === 'twitter-token'
+                ? (t('dashboard.twitterTokenMissing') || 'X (Twitter) is linked but the access token is missing. Reconnect it before retrying posts.')
+                : (t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.')}
+            </p>
+            <button
+              type="button"
+              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
+              onClick={() => navigate(issue.href)}
+            >
+              {t('dashboard.openPlatforms') || 'Open platforms'}
+            </button>
+          </div>
+        ))}
         {!user?.isAdmin && contents.some((c) => c.status === 'failed' || c.status === 'retrying') && (
           <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-amber-900 dark:text-amber-200">

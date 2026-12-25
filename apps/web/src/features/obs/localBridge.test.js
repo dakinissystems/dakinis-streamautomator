@@ -1,9 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeLocalObs, fetchLocalObsStatus, switchLocalObsScene, postLocalObsAction } from './localBridge.js';
+import { summarizeLocalObs, fetchLocalObsStatus, switchLocalObsScene, postLocalObsAction, localObsStatusLine, nextStreamBadge } from './localBridge.js';
 
 describe('local OBS bridge client', () => {
   it('marks the bridge down when the PC is not reachable', () => {
     expect(summarizeLocalObs({ reachable: false }).label).toBe('bridge_down');
+  });
+
+  it('does not call a connected OBS session Offline', () => {
+    const summary = summarizeLocalObs({
+      reachable: true,
+      obs: { connected: true, streaming: false, currentScene: 'Escena' },
+    });
+    expect(localObsStatusLine(summary)).toBe('OBS conectado · Escena');
+    expect(nextStreamBadge({ localObs: summary, platformLive: false, platformLabel: 'Offline' })).toEqual({
+      text: 'OBS conectado',
+      tone: 'obs',
+    });
+  });
+
+  it('does not flash Offline before the local bridge answers', () => {
+    const pending = summarizeLocalObs({ reachable: false });
+    expect(nextStreamBadge({
+      localObs: pending,
+      localObsChecked: false,
+      platformLabel: 'Offline',
+    })).toEqual({ text: 'OBS…', tone: 'idle' });
+  });
+
+  it('keeps platform live ahead of an idle OBS badge', () => {
+    const summary = summarizeLocalObs({
+      reachable: true,
+      obs: { connected: true, streaming: false, currentScene: 'Escena' },
+    });
+    expect(nextStreamBadge({ localObs: summary, platformLive: true }).text).toBe('EN DIRECTO');
   });
 
   it('separates OBS connected from platform live', () => {
