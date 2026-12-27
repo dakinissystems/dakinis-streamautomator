@@ -1,8 +1,10 @@
 import { rememberWebhookMessage } from '../../integrations/application/webhookIdempotency.js';
 import { runAutomationForTrigger } from './automationExecutor.js';
 
+const SCENE_EVENT_TYPES = new Set(['CurrentProgramSceneChanged', 'obs.scene.changed']);
+
 export function mapLocalObsEvent(event) {
-  if (event?.type !== 'CurrentProgramSceneChanged') return null;
+  if (!SCENE_EVENT_TYPES.has(event?.type)) return null;
   const sceneName = String(event?.data?.sceneName || '').trim();
   return {
     triggerType: 'obs.scene.changed',

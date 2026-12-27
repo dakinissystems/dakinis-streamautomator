@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { fetchLocalObsEvents } from './localBridge.js';
+import { nextSceneForward, sceneEvents } from './localObsSceneEvents.js';
 import { postLocalObsEvents } from '../creator/api/creatorApi.js';
 
 const SEEN_KEY = 'streamautomator.obsForwardedEvents';
@@ -21,11 +22,6 @@ function writeSeen(seen) {
   }
 }
 
-function sceneEvents(payload) {
-  const events = Array.isArray(payload?.events) ? payload.events : [];
-  return events.filter((event) => event?.id && event?.type === 'CurrentProgramSceneChanged');
-}
-
 /**
  * Forwards new local OBS scene changes to StreamAutomator.
  * The cloud API cannot reach 127.0.0.1; this PC's browser can.
@@ -43,18 +39,17 @@ export function useLocalObsAutomationBridge(enabled) {
         if (cancelled) return;
         const events = sceneEvents(payload);
         const seen = readSeen();
-
-        if (!primed) {
-          events.forEach((event) => seen.add(event.id));
-          writeSeen(seen);
-          primed = true;
-          return;
-        }
-
-        const fresh = events.filter((event) => !seen.has(event.id)).slice(-10);
-        if (fresh.length === 0) return;
-        await postLocalObsEvents(fresh);
-        fresh.forEach((event) => seen.add(event.id));
+        const next = nextSceneForward({
+          events,
+          seenIds: seen,
+          primed,
+        });
+        primed = next.primed;
+        writeSeen(new Set(next.seenIds));
+        if (next.forward.length === 0) return;
+        await postLocalObsEvents(next.forward);
+        next.forward.forEach((event) => seen.add(event.id));
+        next.seenIds.forEach((id) => seen.add(id));
         writeSeen(seen);
       } catch {
         // Bridge down or API unavailable: try again on the next interval.
