@@ -37,7 +37,7 @@ jobs:
 
   backend-architecture-and-smoke:
     # Dependabot's token gets 403 read_package on @dakinissystems/*.
-    # Those PRs do not touch the API (it still has no lockfile). The web job still audits and tests.
+    # Those PRs do not touch the API. The web job still audits and tests.
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> "$NPM_CONFIG_USERCONFIG"
           npm --version
-          npm install --no-audit --no-fund || install_rc=$?
+          npm ci --no-audit --no-fund || install_rc=$?
           if [ "${install_rc:-0}" -ne 0 ]; then
             echo "::error::npm install failed."
             echo "If 403: set repo secret NODE_AUTH_TOKEN (PAT read:packages) or grant Actions Read on the four packages."
