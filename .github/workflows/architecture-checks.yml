@@ -59,7 +59,7 @@ jobs:
         run: npm install -g npm@11.6.2
       - name: Install from GitHub Packages
         env:
-          NODE_AUTH_TOKEN: ${{ github.event_name == 'pull_request' && github.token || secrets.NODE_AUTH_TOKEN != '' && secrets.NODE_AUTH_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) && github.token || secrets.NODE_AUTH_TOKEN != '' && secrets.NODE_AUTH_TOKEN || github.token }}
         run: |
           set -euo pipefail
           echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> "$NPM_CONFIG_USERCONFIG"
