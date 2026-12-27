@@ -34,6 +34,18 @@ describe('local OBS automation ingest', () => {
         ctx: expect.objectContaining({ sceneName: 'Escena 2', platform: 'obs' }),
       })
     );
+    expect(
+      mapLocalObsEvent({
+        id: 'evt_new',
+        type: 'obs.scene.changed',
+        data: { sceneName: 'Escena 2', obsEventType: 'CurrentProgramSceneChanged' },
+      })
+    ).toEqual(
+      expect.objectContaining({
+        triggerType: 'obs.scene.changed',
+        ctx: expect.objectContaining({ sceneName: 'Escena 2', platform: 'obs' }),
+      })
+    );
     expect(mapLocalObsEvent({ id: 'evt_2', type: 'StreamStateChanged' })).toBeNull();
   });
 
@@ -59,6 +71,37 @@ describe('local OBS automation ingest', () => {
     rememberWebhookMessage.mockResolvedValue(false);
     const second = await ingestLocalObsEvents(user, [event]);
     expect(second.results[0]).toEqual({ id: 'evt_scene_1', skipped: true, reason: 'duplicate' });
+    expect(runAutomationForTrigger).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires a normalized obs.scene.changed event once per local event id', async () => {
+    const user = { id: 7 };
+    const event = {
+      id: 'evt_scene_normalized',
+      type: 'obs.scene.changed',
+      at: '2026-12-27T00:51:01.706Z',
+      data: { sceneName: 'Escena 2', obsEventType: 'CurrentProgramSceneChanged' },
+    };
+
+    const first = await ingestLocalObsEvents(user, [event]);
+    expect(first.results[0]).toEqual(
+      expect.objectContaining({ id: 'evt_scene_normalized', triggerType: 'obs.scene.changed' })
+    );
+    expect(runAutomationForTrigger).toHaveBeenCalledWith(
+      user,
+      'obs.scene.changed',
+      expect.objectContaining({ sceneName: 'Escena 2' })
+    );
+
+    rememberWebhookMessage.mockResolvedValue(false);
+    const second = await ingestLocalObsEvents(user, [
+      { ...event, type: 'CurrentProgramSceneChanged' },
+    ]);
+    expect(second.results[0]).toEqual({
+      id: 'evt_scene_normalized',
+      skipped: true,
+      reason: 'duplicate',
+    });
     expect(runAutomationForTrigger).toHaveBeenCalledTimes(1);
   });
 });
