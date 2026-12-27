@@ -571,8 +571,9 @@ async function initServer() {
     process.exit(1);
   }
 
-  const server = app.listen(PORT, '0.0.0.0', async () => {
-    console.log(`StreamAutomator API listening on ${PORT}`);
+  const listenHost = process.env.HOST || process.env.LISTEN_HOST || (nodeEnv === 'production' ? '0.0.0.0' : '127.0.0.1');
+  const server = app.listen(PORT, listenHost, async () => {
+    console.log(`StreamAutomator API listening on ${listenHost}:${PORT}`);
     const { getBackendPublicUrl, getFrontendPublicUrl } = await import('./utils/publicUrls.js');
     const backendPublic = getBackendPublicUrl();
     const frontendPublic = getFrontendPublicUrl();
