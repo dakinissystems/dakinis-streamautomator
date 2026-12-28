@@ -17,12 +17,86 @@ import logger from '../utils/logger.js';
 import { dakinisIsSentryEnabled } from '../utils/sentry.js';
 import { getRedis, isRedisAvailable } from '../utils/redisConnection.js';
 import { COPYRIGHT_BRAND_NAME, dakinisCopyrightNotice } from '../constants/copyright.js';
+import {
+  getHealthCheckTimeoutMs,
+  isHealthTimeout,
+  settleWithin,
+  shareInflight,
+  withTimeout,
+} from '../utils/healthProbe.js';
 
 const router = express.Router();
 
 /** Cache queue stats to reduce Redis calls (Upstash free tier limit). TTL 30s. */
 const QUEUE_STATS_CACHE_MS = 30000;
 let queueStatsCache = { value: null, at: 0 };
+
+function publicHealthError(kind, error) {
+  if (isHealthTimeout(error) || error === 'timeout') {
+    if (kind === 'database') return 'Database stats timed out';
+    if (kind === 'queue') return 'Queue stats timed out';
+    return 'Health check timed out';
+  }
+  if (kind === 'database') return 'Database unavailable';
+  if (kind === 'queue') return 'Queue unavailable';
+  return 'Health check failed';
+}
+
+function logHealthError(scope, error) {
+  logger.error('Health check dependency error', {
+    scope,
+    error: error?.original?.message || error?.message || String(error),
+  });
+}
+
+async function probeRedis() {
+  if (!isRedisAvailable()) return 'not_configured';
+  return settleWithin(
+    'health.redis',
+    async () => {
+      const redis = await getRedis();
+      if (!redis) return 'disconnected';
+      await redis.ping();
+      return 'connected';
+    },
+    getHealthCheckTimeoutMs(),
+    (error) => {
+      logHealthError('redis', error);
+      return 'disconnected';
+    }
+  );
+}
+
+async function probeDatabase() {
+  return settleWithin(
+    'health.db',
+    async () => {
+      const dbStart = Date.now();
+      await sequelize.query('SELECT 1');
+      return {
+        status: 'connected',
+        dbResponseTimeMs: Date.now() - dbStart,
+      };
+    },
+    getHealthCheckTimeoutMs(),
+    (error) => {
+      logHealthError('database', error);
+      return { status: 'error', dbResponseTimeMs: null };
+    }
+  );
+}
+
+function redisIsReady(redisStatus) {
+  return redisStatus === 'connected' || redisStatus === 'not_configured';
+}
+
+function sanitizeQueueStats(stats) {
+  if (!stats || typeof stats !== 'object') return stats;
+  if (!stats.error) return stats;
+  logHealthError('queue', stats.error);
+  return { ...stats, error: publicHealthError('queue', stats.error) };
+}
+
 async function getQueueStatsCached() {
   const now = Date.now();
   if (queueStatsCache.value !== null && now - queueStatsCache.at < QUEUE_STATS_CACHE_MS) {
@@ -46,36 +120,13 @@ router.get('/live', (req, res) => {
  * Readiness: DB + Redis reachable. 200 if ready, 503 if not.
  */
 router.get('/ready', async (req, res) => {
-  let redisStatus = 'not_configured';
-  if (isRedisAvailable()) {
-    try {
-      const redis = await getRedis();
-      if (redis) {
-        await redis.ping();
-        redisStatus = 'connected';
-      }
-    } catch (e) {
-      redisStatus = 'error';
-    }
-  }
-
-  let dbStatus = 'error';
-  let dbResponseTimeMs = null;
-  try {
-    const dbStart = Date.now();
-    await sequelize.query('SELECT 1');
-    dbResponseTimeMs = Date.now() - dbStart;
-    dbStatus = 'connected';
-  } catch (e) {
-    dbResponseTimeMs = null;
-  }
-
-  const ready = dbStatus === 'connected' && (redisStatus === 'connected' || redisStatus === 'not_configured');
+  const [redisStatus, db] = await Promise.all([probeRedis(), probeDatabase()]);
+  const ready = db.status === 'connected' && redisIsReady(redisStatus);
   const body = {
     status: ready ? 'ok' : 'error',
     redis: redisStatus,
-    db: dbStatus,
-    dbResponseTimeMs,
+    db: db.status,
+    dbResponseTimeMs: db.dbResponseTimeMs,
     uptimeSeconds: Math.round(process.uptime()),
     memoryUsageMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
   };
@@ -89,6 +140,7 @@ router.get('/ready', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const startTime = Date.now();
+    const timeoutMs = getHealthCheckTimeoutMs();
     const health = {
       status: 'ok',
       timestamp: new Date().toISOString(),
@@ -100,82 +152,95 @@ router.get('/', async (req, res) => {
       copyrightBrand: COPYRIGHT_BRAND_NAME,
     };
 
-    // Redis
-    let redisStatus = 'unavailable';
-    if (isRedisAvailable()) {
+    const redisStatus = await probeRedis();
+    health.redis = redisStatus;
+    if (!redisIsReady(redisStatus)) health.status = 'degraded';
+
+    const db = await probeDatabase();
+    health.dbResponseTimeMs = db.dbResponseTimeMs;
+    health.db = db.status;
+    if (db.status !== 'connected') {
+      health.database = { error: 'Database unavailable' };
+      health.status = 'degraded';
+    } else {
       try {
-        const redis = await getRedis();
-        if (redis) {
-          await redis.ping();
-          redisStatus = 'connected';
-        }
-      } catch (e) {
-        redisStatus = 'unavailable';
+        health.database = await withTimeout(
+          shareInflight('health.db.counts', async () => {
+            const [totalContent, scheduledContent, queuedContent, publishedContent, failedContent] = await Promise.all([
+              Content.count({ where: { deletedAt: null } }),
+              Content.count({ where: { status: CONTENT_STATUS.SCHEDULED, deletedAt: null } }),
+              Content.count({ where: { status: CONTENT_STATUS.QUEUED, deletedAt: null } }),
+              Content.count({ where: { status: CONTENT_STATUS.PUBLISHED, deletedAt: null } }),
+              Content.count({ where: { status: CONTENT_STATUS.FAILED, deletedAt: null } }),
+            ]);
+            const [pendingPlatforms, publishingPlatforms, publishedPlatforms, failedPlatforms, retryingPlatforms] = await Promise.all([
+              ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PENDING } }),
+              ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PUBLISHING } }),
+              ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PUBLISHED } }),
+              ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.FAILED } }),
+              ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.RETRYING } }),
+            ]);
+            return {
+              content: { total: totalContent, scheduled: scheduledContent, queued: queuedContent, published: publishedContent, failed: failedContent },
+              platforms: { pending: pendingPlatforms, publishing: publishingPlatforms, published: publishedPlatforms, failed: failedPlatforms, retrying: retryingPlatforms },
+            };
+          }),
+          timeoutMs,
+          'health.db.counts'
+        );
+      } catch (error) {
+        logHealthError('database.stats', error);
+        health.database = { error: publicHealthError('database', error) };
+        health.status = 'degraded';
       }
     }
-    health.redis = redisStatus;
 
-    // DB: ping time then full counts
-    let dbStatus = 'error';
-    health.dbResponseTimeMs = null;
-    try {
-      const dbStart = Date.now();
-      await sequelize.query('SELECT 1');
-      health.dbResponseTimeMs = Date.now() - dbStart;
-      const [totalContent, scheduledContent, queuedContent, publishedContent, failedContent] = await Promise.all([
-        Content.count({ where: { deletedAt: null } }),
-        Content.count({ where: { status: CONTENT_STATUS.SCHEDULED, deletedAt: null } }),
-        Content.count({ where: { status: CONTENT_STATUS.QUEUED, deletedAt: null } }),
-        Content.count({ where: { status: CONTENT_STATUS.PUBLISHED, deletedAt: null } }),
-        Content.count({ where: { status: CONTENT_STATUS.FAILED, deletedAt: null } }),
-      ]);
-      const [pendingPlatforms, publishingPlatforms, publishedPlatforms, failedPlatforms, retryingPlatforms] = await Promise.all([
-        ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PENDING } }),
-        ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PUBLISHING } }),
-        ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.PUBLISHED } }),
-        ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.FAILED } }),
-        ContentPlatform.count({ where: { status: CONTENT_PLATFORM_STATUS.RETRYING } }),
-      ]);
-      health.database = {
-        content: { total: totalContent, scheduled: scheduledContent, queued: queuedContent, published: publishedContent, failed: failedContent },
-        platforms: { pending: pendingPlatforms, publishing: publishingPlatforms, published: publishedPlatforms, failed: failedPlatforms, retrying: retryingPlatforms },
-      };
-      dbStatus = 'connected';
-    } catch (error) {
-      health.database = { error: error.message };
-      health.status = 'degraded';
-    }
-    health.db = dbStatus;
-
-    // Queues (cached to reduce Redis requests)
     let queueStatus = 'unavailable';
-    try {
-      const [queueStats, reminderQueueStats] = await Promise.all([
-        getQueueStatsCached(),
-        getReminderQueueStats(),
-      ]);
-      health.queue = queueStats;
-      health.reminderQueue = reminderQueueStats;
-      if (queueStats.enabled) queueStatus = queueStats.error ? 'degraded' : 'healthy';
-    } catch (error) {
-      health.queue = health.queue || { error: error.message };
+    const queueResult = await settleWithin(
+      'health.queue',
+      async () => {
+        const [queueStats, reminderQueueStats] = await Promise.all([
+          getQueueStatsCached(),
+          getReminderQueueStats(),
+        ]);
+        return { queueStats, reminderQueueStats };
+      },
+      timeoutMs,
+      (error) => {
+        logHealthError('queue', error);
+        return { error: publicHealthError('queue', error) };
+      }
+    );
+
+    if (queueResult?.error) {
+      health.queue = { error: queueResult.error };
+      health.reminderQueue = health.reminderQueue || { error: queueResult.error };
+    } else {
+      health.queue = sanitizeQueueStats(queueResult.queueStats);
+      health.reminderQueue = sanitizeQueueStats(queueResult.reminderQueueStats);
+      if (queueResult.queueStats?.enabled) {
+        queueStatus = queueResult.queueStats.error ? 'degraded' : 'healthy';
+      }
     }
     health.queueStatus = queueStatus;
 
     health.responseTime_ms = Date.now() - startTime;
     if (health.queue?.error && health.queue?.enabled) health.status = 'degraded';
+    if (health.queue?.error && redisStatus === 'connected') {
+      health.status = 'degraded';
+    }
 
     const statusCode = health.status === 'ok' ? 200 : 503;
     res.status(statusCode).json(health);
   } catch (error) {
-    logger.error('Health check error', { error: error.message });
+    logHealthError('health', error);
     res.status(503).json({
       status: 'unhealthy',
-      redis: 'unavailable',
+      redis: 'disconnected',
       db: 'unavailable',
       queue: 'unavailable',
       uptimeSeconds: Math.round(process.uptime()),
-      error: error.message,
+      error: 'Health check failed',
       timestamp: new Date().toISOString(),
     });
   }
@@ -186,13 +251,21 @@ router.get('/', async (req, res) => {
  * Returns detailed queue statistics
  */
 router.get('/queue', async (req, res) => {
-  try {
-    const stats = await getQueueStatsCached();
-    res.json(stats);
-  } catch (error) {
-    logger.error('Queue stats error', { error: error.message });
-    res.status(500).json({ error: error.message });
+  const stats = await settleWithin(
+    'health.queue.stats',
+    () => getQueueStatsCached(),
+    getHealthCheckTimeoutMs(),
+    (error) => {
+      logHealthError('queue', error);
+      return null;
+    }
+  );
+  if (!stats) {
+    res.status(503).json({ error: 'Queue stats timed out' });
+    return;
   }
+  const sanitized = sanitizeQueueStats(stats);
+  res.status(sanitized?.error ? 503 : 200).json(sanitized);
 });
 
 export default router;
