@@ -14,6 +14,7 @@ import { runAutomationForTrigger } from '../../automation/application/automation
 import { clearLiveStatusCache } from './liveStatusService.js';
 import { rememberWebhookMessage } from './webhookIdempotency.js';
 import logger from '../../../utils/logger.js';
+import { getEventSubCallbackUrl } from '../../../utils/publicUrls.js';
 
 export const EVENTSUB_TYPES = [
   { type: 'channel.cheer', version: '1' },
@@ -39,9 +40,12 @@ async function rememberMessage(messageId, eventType) {
   });
 }
 
+export function eventSubCallbackUrl() {
+  return getEventSubCallbackUrl();
+}
+
 function callbackUrl() {
-  const baseUrl = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/$/, '');
-  return `${baseUrl}/api/webhooks/twitch/eventsub`;
+  return eventSubCallbackUrl();
 }
 
 async function ensureOneSubscription(broadcasterUserId, type, version) {

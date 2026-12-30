@@ -8,7 +8,10 @@ import { Integration } from '../infrastructure/models.js';
 import { Op } from 'sequelize';
 import { TwitchService } from './twitchService.js';
 import { KickService } from './kickService.js';
+import { refreshYoutubeAccessToken } from '../../../utils/youtubePublish.js';
 import axios from 'axios';
+
+const REFRESHABLE_PLATFORMS = new Set(['twitch', 'twitter', 'discord', 'kick', 'youtube']);
 
 const REFRESH_THRESHOLD_MS = 10 * 60 * 1000;
 
@@ -157,6 +160,37 @@ async function refreshKickToken(integration) {
   return integration;
 }
 
+async function refreshYoutubeToken(integration) {
+  if (!integration.refreshToken) {
+    throw new Error('No refresh token available for YouTube');
+  }
+
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    throw new Error('YouTube OAuth not configured');
+  }
+
+  const refreshed = await refreshYoutubeAccessToken(integration.refreshToken);
+
+  if (!refreshed || !refreshed.accessToken) {
+    throw new Error('Failed to refresh YouTube token');
+  }
+
+  integration.accessToken = refreshed.accessToken;
+  if (refreshed.refreshToken) {
+    integration.refreshToken = refreshed.refreshToken;
+  }
+  integration.expiresAt = refreshed.expiresAt || null;
+  integration.status = 'active';
+  await integration.save();
+
+  logger.info('YouTube token refreshed', {
+    userId: integration.userId,
+    provider: integration.provider,
+  });
+
+  return integration;
+}
+
 export async function refreshIntegrationToken(userId, platform) {
   const integration = await Integration.findOne({
     where: {
@@ -196,6 +230,8 @@ export async function refreshIntegrationToken(userId, platform) {
         return await refreshDiscordToken(integration);
       case 'kick':
         return await refreshKickToken(integration);
+      case 'youtube':
+        return await refreshYoutubeToken(integration);
       default:
         logger.warn('Token refresh not implemented for platform', { platform });
         return integration;
@@ -231,11 +267,17 @@ export async function refreshExpiringTokens() {
 
   const results = {
     refreshed: 0,
+    skipped: 0,
     failed: 0,
     errors: [],
   };
 
   for (const integration of integrations) {
+    if (!REFRESHABLE_PLATFORMS.has(integration.provider)) {
+      logger.warn('Token refresh not implemented for platform', { platform: integration.provider });
+      results.skipped++;
+      continue;
+    }
     try {
       await refreshIntegrationToken(integration.userId, integration.provider);
       results.refreshed++;

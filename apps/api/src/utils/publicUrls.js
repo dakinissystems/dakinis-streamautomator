@@ -14,6 +14,26 @@ function isSupabaseHost(url) {
   return url.includes('supabase.co');
 }
 
+function hostedEnvironmentName() {
+  return String(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT || '')
+    .trim()
+    .toLowerCase();
+}
+
+function isHostedProduction() {
+  const railwayEnv = hostedEnvironmentName();
+  if (railwayEnv) return railwayEnv === 'production';
+  return process.env.NODE_ENV === 'production';
+}
+
+function requireBackendPublicUrl() {
+  const url = getBackendPublicUrl();
+  if (!url) {
+    throw new Error('Public API URL is not configured for this environment');
+  }
+  return url;
+}
+
 /**
  * OAuth callback base (no trailing slash). Priority:
  * TWITCH_OAUTH_REDIRECT_BASE_URL → BACKEND_URL → PUBLIC_API_URL → RAILWAY_PUBLIC_DOMAIN
@@ -38,10 +58,27 @@ export function getBackendPublicUrl() {
   if (isProd) {
     const railway = trimUrl(process.env.RAILWAY_PUBLIC_DOMAIN).replace(/^https?:\/\//i, '');
     if (railway) return `https://${railway}`;
-    return 'https://api.streamautomator.com';
+    if (isHostedProduction()) return 'https://api.streamautomator.com';
+    return '';
   }
 
   return 'http://localhost:5000';
+}
+
+export function getEventSubCallbackUrl() {
+  return `${requireBackendPublicUrl()}/api/webhooks/twitch/eventsub`;
+}
+
+export function getYoutubeRedirectUri() {
+  const override = String(process.env.YOUTUBE_REDIRECT_URI || '').trim();
+  if (override) return override;
+  return `${requireBackendPublicUrl()}/api/youtube/callback`;
+}
+
+export function getKickRedirectUri() {
+  const override = String(process.env.KICK_REDIRECT_URI || '').trim();
+  if (override) return override;
+  return `${requireBackendPublicUrl()}/api/kick/callback`;
 }
 
 /**
@@ -53,7 +90,8 @@ export function getFrontendPublicUrl() {
   );
   const isProd = process.env.NODE_ENV === 'production';
   if (isProd && (!raw || isLocalhost(raw))) {
-    return 'https://streamautomator.com';
+    if (isHostedProduction()) return 'https://streamautomator.com';
+    return '';
   }
   return raw || 'http://localhost:3000';
 }
