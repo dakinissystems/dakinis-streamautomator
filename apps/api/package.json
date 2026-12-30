@@ -32,7 +32,7 @@
     "@dakinissystems/shared-validation": "0.1.0",
     "@ffmpeg.wasm/core-mt": "^0.13.2",
     "@ffmpeg.wasm/main": "^0.13.1",
-    "@sentry/node": "^9.47.1",
+    "@sentry/node": "^10.78.3",
     "@supabase/supabase-js": "^2.93.1",
     "axios": "^1.21.1",
     "bcryptjs": "^2.4.3",
@@ -66,9 +66,9 @@
   },
   "optionalDependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
-    "bullmq": "^5.34.5",
+    "bullmq": "^6.9.10",
     "discord.js": "^14.16.3",
-    "ioredis": "^5.9.2",
+    "ioredis": "^5.11.1",
     "socket.io": "^4.8.3",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1"
@@ -86,6 +86,21 @@
     "socket.io-parser": "4.2.7",
     "ip-address": "10.7.6",
     "zod@4": "4.6.7",
-    "semver@7": "7.8.6"
+    "semver@7": "7.8.6",
+    "uuid": "11.1.1",
+    "swagger-jsdoc": {
+      "glob": "14.0.9",
+      "minimatch": "11.0.31"
+    },
+    "js-beautify": {
+      "glob": "14.0.9",
+      "minimatch": "11.0.31"
+    },
+    "nodemon": {
+      "minimatch": "11.0.31"
+    },
+    "minimatch@8": "11.0.31",
+    "minimatch@9": "11.0.31",
+    "minimatch@10": "11.0.31"
   }
 }
