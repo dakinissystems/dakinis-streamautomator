@@ -6,6 +6,7 @@
 import crypto from 'crypto';
 import axios from 'axios';
 import logger from '../../../utils/logger.js';
+import { getKickRedirectUri } from '../../../utils/publicUrls.js';
 
 const KICK_ID_BASE = 'https://id.kick.com';
 const KICK_API_BASE = 'https://api.kick.com/public/v1';
@@ -45,15 +46,7 @@ export function isKickConfigured() {
   );
 }
 
-export function getKickRedirectUri() {
-  const override = String(process.env.KICK_REDIRECT_URI || '').trim();
-  if (override) return override;
-  const base = (process.env.BACKEND_URL || process.env.PUBLIC_API_URL || 'http://localhost:5000').replace(
-    /\/$/,
-    ''
-  );
-  return `${base}/api/kick/callback`;
-}
+export { getKickRedirectUri };
 
 export function generateKickPkce() {
   const codeVerifier = crypto.randomBytes(32).toString('base64url');

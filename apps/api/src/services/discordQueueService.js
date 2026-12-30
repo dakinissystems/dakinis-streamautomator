@@ -106,11 +106,22 @@ async function processInMemoryQueue() {
 export async function enqueueDiscordSync(contentId) {
   const queue = await getQueue();
   if (queue) {
+    const jobId = `discord-sync-${contentId}`;
+    const existing = await queue.getJob(jobId);
+    if (existing) {
+      const state = await existing.getState();
+      if (state === 'failed' || state === 'completed') {
+        await existing.remove();
+      } else {
+        logger.info('Discord sync already queued', { contentId, state });
+        return true;
+      }
+    }
     await queue.add(
       'sync',
       { contentId },
       {
-        jobId: `discord-sync-${contentId}`,
+        jobId,
         attempts: 5,
         backoff: { type: 'exponential', delay: 10000 },
         removeOnComplete: true,

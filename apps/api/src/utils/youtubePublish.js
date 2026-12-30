@@ -7,19 +7,22 @@
 import { google } from 'googleapis';
 import fs from 'fs';
 import logger from './logger.js';
+import { getYoutubeRedirectUri } from './publicUrls.js';
+
+/**
+ * YouTube OAuth redirect URI used by token refresh and uploads.
+ * @returns {string}
+ */
+export function youtubeCallbackUrl() {
+  return getYoutubeRedirectUri();
+}
 
 /**
  * Refresh access token using refresh token
  * @param {string} refreshToken - OAuth refresh token
- * @returns {Promise<{ accessToken: string, expiresAt: Date }>}
+ * @returns {Promise<{ accessToken: string, refreshToken?: string, expiresAt: Date|null }>}
  */
-const youtubeCallbackUrl = () => {
-  if (process.env.YOUTUBE_REDIRECT_URI) return process.env.YOUTUBE_REDIRECT_URI;
-  const base = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/$/, '');
-  return `${base}/api/youtube/callback`;
-};
-
-async function refreshAccessToken(refreshToken) {
+export async function refreshYoutubeAccessToken(refreshToken) {
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
@@ -32,12 +35,17 @@ async function refreshAccessToken(refreshToken) {
     const { credentials } = await oauth2Client.refreshAccessToken();
     return {
       accessToken: credentials.access_token,
+      refreshToken: credentials.refresh_token || undefined,
       expiresAt: credentials.expiry_date ? new Date(credentials.expiry_date) : null
     };
   } catch (error) {
     logger.error('Failed to refresh YouTube access token', { error: error.message });
     throw new Error(`Failed to refresh access token: ${error.message}`);
   }
+}
+
+async function refreshAccessToken(refreshToken) {
+  return refreshYoutubeAccessToken(refreshToken);
 }
 
 /**

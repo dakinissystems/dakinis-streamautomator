@@ -69,8 +69,17 @@ async function handleDiscordEventDelete(event) {
 /**
  * Start Discord Gateway client (optional; requires discord.js and DISCORD_BOT_TOKEN).
  */
+function getDiscordBotToken() {
+  return String(process.env.DISCORD_BOT_TOKEN || '').trim().replace(/^Bot\s+/i, '');
+}
+
+function isDiscordJsMissing(err) {
+  const message = String(err?.message || '');
+  return err?.code === 'ERR_MODULE_NOT_FOUND' || /Cannot find package ['"]discord\.js['"]/i.test(message);
+}
+
 export async function startDiscordGateway() {
-  const token = process.env.DISCORD_BOT_TOKEN;
+  const token = getDiscordBotToken();
   if (!token) {
     logger.debug('Discord Gateway: no DISCORD_BOT_TOKEN, skipping');
     return null;
@@ -101,9 +110,11 @@ export async function startDiscordGateway() {
     await client.login(token);
     return client;
   } catch (err) {
-    logger.warn('Discord Gateway: could not start (discord.js not installed or invalid token)', {
-      error: err.message,
-    });
+    if (isDiscordJsMissing(err)) {
+      logger.warn('Discord Gateway: discord.js is not installed', { error: err.message });
+    } else {
+      logger.warn('Discord Gateway: could not start', { error: err.message });
+    }
     return null;
   }
 }

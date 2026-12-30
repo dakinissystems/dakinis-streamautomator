@@ -82,7 +82,7 @@ async function responseToBuffer(res) {
 }
 
 function getBotToken() {
-  const token = process.env.DISCORD_BOT_TOKEN;
+  const token = String(process.env.DISCORD_BOT_TOKEN || '').trim().replace(/^Bot\s+/i, '');
   if (!token) return null;
   return token;
 }

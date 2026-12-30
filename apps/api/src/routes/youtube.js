@@ -10,19 +10,16 @@ import { google } from 'googleapis';
 import { Integration } from '../modules/integrations/infrastructure/models.js';
 import { requireAuth } from '../middleware/auth.js';
 import logger from '../utils/logger.js';
-import { getFrontendPublicUrl } from '../utils/publicUrls.js';
+import { getFrontendPublicUrl, getYoutubeRedirectUri } from '../utils/publicUrls.js';
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-jwt-secret';
 const FRONTEND_URL = getFrontendPublicUrl();
 
-// Base URL without trailing slash so callback URI never has double slash
-const backendBaseUrl = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/$/, '');
-
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  process.env.YOUTUBE_REDIRECT_URI || `${backendBaseUrl}/api/youtube/callback`
+  getYoutubeRedirectUri()
 );
 
 function settingsRedirect(query) {

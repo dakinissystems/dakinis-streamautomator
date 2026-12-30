@@ -71,11 +71,10 @@ const generateAuthResponse = async (user, res) => {
 
 // Configure Google OAuth Strategy
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-  const backendBaseUrl = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/$/, '');
   passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: `${backendBaseUrl}/api/user/auth/google/callback`
+    callbackURL: `${BACKEND_URL}/api/user/auth/google/callback`
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
@@ -287,7 +286,7 @@ if (isDiscordConfigured()) {
   passport.use(new DiscordStrategy({
     clientID: (process.env.DISCORD_CLIENT_ID || '').trim(),
     clientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
-    callbackURL: `${process.env.BACKEND_URL || 'http://localhost:5000'}/api/user/auth/discord/callback`,
+    callbackURL: `${BACKEND_URL}/api/user/auth/discord/callback`,
     scope: ['identify', 'email', 'guilds'],
   }, async (accessToken, refreshToken, profile, done) => {
     try {
