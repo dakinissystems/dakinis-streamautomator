@@ -62,4 +62,20 @@ describe('dashboard integration health', () => {
     expect(frontendRetryBlockReason(['YouTube'], { youtube: false })).toBe('youtube-unlinked');
     expect(frontendRetryBlockReason(['youtube'], { youtube: true })).toBeNull();
   });
+
+  it('flags Discord only when a failed Discord post exists and Discord is not linked', () => {
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, discord: false },
+      [{ status: 'failed', platforms: ['discord'] }],
+    ).map((issue) => issue.id)).toEqual(['discord-unlinked']);
+    expect(dashboardIntegrationIssues(
+      { twitchPublishConnected: true, discord: false },
+      [{ status: 'published', platforms: ['discord'] }],
+    )).toEqual([]);
+  });
+
+  it('blocks a Discord retry on the client when Discord is not linked', () => {
+    expect(frontendRetryBlockReason(['Discord'], { discord: false })).toBe('discord-unlinked');
+    expect(frontendRetryBlockReason(['discord'], { discord: true })).toBeNull();
+  });
 });

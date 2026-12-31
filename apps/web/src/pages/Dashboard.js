@@ -484,6 +484,10 @@ const Dashboard = ({ user, token, ...props }) => {
       toast.error(t('dashboard.youtubeNotLinked') || 'YouTube is not connected. Failed YouTube posts will keep failing until you connect it.');
       return;
     }
+    if (retryBlock === 'discord-unlinked') {
+      toast.error(t('dashboard.discordNotLinked') || 'Discord is not connected. Failed Discord posts will keep failing until you connect it.');
+      return;
+    }
     setRetryingId(contentId);
     try {
       await apiClient.post(`/content/${contentId}/retry`, {}, {
@@ -991,7 +995,9 @@ const Dashboard = ({ user, token, ...props }) => {
                   ? (t('dashboard.kickNotLinked') || 'Kick is not connected. Failed Kick posts will keep failing until you connect it.')
                   : issue.id === 'youtube-unlinked'
                     ? (t('dashboard.youtubeNotLinked') || 'YouTube is not connected. Failed YouTube posts will keep failing until you connect it.')
-                    : (t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.')}
+                    : issue.id === 'discord-unlinked'
+                      ? (t('dashboard.discordNotLinked') || 'Discord is not connected. Failed Discord posts will keep failing until you connect it.')
+                      : (t('dashboard.twitchPublishMissing') || 'Twitch is not connected for publishing. Failed posts will keep failing until you connect it.')}
             </p>
             <button
               type="button"

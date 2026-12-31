@@ -1602,6 +1602,58 @@ export async function connectedAccountsHandler(req, res) {
     accountInfo.kick.connected = kickConnected;
     accountInfo.kick.username = kickDisplayName;
 
+    // SA-OVERLAY / OAuth diag — status por proveedor (sin secretos).
+    const diagnosis = {
+      google: {
+        status: googleConnected ? 'ok' : 'not_connected',
+        reason: googleConnected ? null : 'connect_google',
+      },
+      twitch: {
+        status: !twitchConnected
+          ? 'not_connected'
+          : twitchPublishConnected
+            ? 'ok'
+            : 'needs_reconnect',
+        reason: !twitchConnected
+          ? 'connect_twitch'
+          : twitchPublishConnected
+            ? null
+            : 'connect_twitch_for_publish',
+      },
+      discord: {
+        status: discordConnected ? 'ok' : 'not_connected',
+        reason: discordConnected ? null : 'optional_discord',
+      },
+      twitter: {
+        status: !twitterConnected
+          ? 'not_connected'
+          : twitterTokenMissing
+            ? 'needs_reconnect'
+            : 'ok',
+        reason: !twitterConnected
+          ? 'connect_x'
+          : twitterTokenMissing
+            ? 'token_missing_reconnect'
+            : null,
+      },
+      youtube: {
+        status: youtubeConnected ? 'ok' : 'not_connected',
+        reason: youtubeConnected ? null : 'connect_youtube',
+      },
+      slack: {
+        status: slackConnected ? 'ok' : 'not_connected',
+        reason: slackConnected ? null : 'connect_slack',
+      },
+      kick: {
+        status: kickConnected ? 'ok' : 'not_connected',
+        reason: kickConnected ? null : 'connect_kick',
+      },
+      email: {
+        status: u.passwordHash ? 'ok' : 'not_connected',
+        reason: u.passwordHash ? null : 'set_password_security_tab',
+      },
+    };
+
     // Build result object safely
     const result = {
       google: accountInfo?.google?.connected || false,
@@ -1614,6 +1666,7 @@ export async function connectedAccountsHandler(req, res) {
       email: accountInfo?.email?.connected || false,
       twitterTokenMissing: !!twitterTokenMissing,
       twitchPublishConnected,
+      diagnosis,
       usernames: {
         google: accountInfo?.google?.username || null,
         twitch: accountInfo?.twitch?.username || null,
