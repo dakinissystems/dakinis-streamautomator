@@ -7,7 +7,7 @@
 import crypto from 'crypto';
 import { Content } from '../modules/content/infrastructure/models.js';
 import { Op } from 'sequelize';
-import { createDiscordScheduledEvent, updateDiscordScheduledEvent, deleteDiscordScheduledEvent, postToDiscordChannel } from '../utils/discordPublish.js';
+import { createDiscordScheduledEvent, updateDiscordScheduledEvent, deleteDiscordScheduledEvent, postToDiscordChannel, isDiscordEventStartInPast, DiscordPastEventError } from '../utils/discordPublish.js';
 import { getDiscordEventLocation } from '../utils/contentFormatter.js';
 import { getRedis } from '../utils/redisConnection.js';
 import logger from '../utils/logger.js';
@@ -172,6 +172,13 @@ export async function processSync(contentId) {
       });
       logger.info('Discord sync: event updated', { contentId, discordEventId: content.discordEventId });
     } else {
+      if (isDiscordEventStartInPast(eventStartTime)) {
+        logger.info('Discord sync: skip create for past event', {
+          contentId,
+          scheduledStartTime: eventStartTime.toISOString(),
+        });
+        return;
+      }
       // Create new event
       const eventData = await createDiscordScheduledEvent(guildId, name, eventStartTime, {
         description: eventDescription,
@@ -209,6 +216,12 @@ export async function processSync(contentId) {
         }
       }
     }
+  } catch (err) {
+    if (err instanceof DiscordPastEventError || err?.code === 'DISCORD_EVENT_START_IN_PAST') {
+      logger.info('Discord sync: skip create for past event', { contentId });
+      return;
+    }
+    throw err;
   } finally {
     await releaseLock(contentId);
   }
@@ -222,14 +235,21 @@ export async function runReconciliation() {
   const { enqueueDiscordSync } = await import('./discordQueueService.js');
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
+  const now = new Date();
   const contents = await Content.findAll({
     where: {
       discordGuildId: { [Op.ne]: null },
-      [Op.or]: [
-        { discordEventId: null },
-        { lastSyncedAt: { [Op.lt]: oneDayAgo } },
-      ],
       deletedAt: null,
+      [Op.or]: [
+        {
+          discordEventId: null,
+          scheduledFor: { [Op.gt]: now },
+        },
+        {
+          discordEventId: { [Op.ne]: null },
+          lastSyncedAt: { [Op.lt]: oneDayAgo },
+        },
+      ],
     },
     attributes: ['id'],
     limit: 100,

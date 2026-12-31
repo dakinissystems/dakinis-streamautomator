@@ -20,6 +20,25 @@ export class DiscordRateLimitError extends Error {
   }
 }
 
+/** Error thrown when a Discord scheduled event start is already in the past. */
+export class DiscordPastEventError extends Error {
+  constructor(message = 'Discord event start is in the past') {
+    super(message);
+    this.name = 'DiscordPastEventError';
+    this.code = 'DISCORD_EVENT_START_IN_PAST';
+  }
+}
+
+/**
+ * Discord rejects scheduled events whose start is already in the past.
+ * @param {string|Date} start
+ * @param {number} [now]
+ */
+export function isDiscordEventStartInPast(start, now = Date.now()) {
+  const time = start instanceof Date ? start.getTime() : new Date(start).getTime();
+  return Number.isFinite(time) && time <= now;
+}
+
 /**
  * Delay helper for rate limit backoff
  */
@@ -404,6 +423,15 @@ export async function createDiscordScheduledEvent(guildId, name, scheduledStartT
     body.image = image;
   }
 
+  if (isDiscordEventStartInPast(startTimeISO)) {
+    logger.info('Skipping Discord scheduled event create because start is in the past', {
+      guildId,
+      name,
+      scheduledStartTime: startTimeISO,
+    });
+    throw new DiscordPastEventError();
+  }
+
   logger.info('Creating Discord scheduled event', {
     guildId,
     name,
@@ -440,74 +468,6 @@ export async function createDiscordScheduledEvent(guildId, name, scheduledStartT
   }
 
   if (!res.ok) {
-    // Check for specific error codes
-    const errorCode = data?.errors?.scheduled_start_time?._errors?.[0]?.code;
-    const errorMessage = data?.errors?.scheduled_start_time?._errors?.[0]?.message;
-    
-    if (errorCode === 'GUILD_SCHEDULED_EVENT_SCHEDULE_PAST') {
-      logger.warn('Discord event scheduled in the past - adjusting to current time + 5 minutes', {
-        status: res.status,
-        originalStartTime: startTimeISO,
-        currentTime: new Date().toISOString(),
-        guildId,
-        name
-      });
-      
-      // Adjust start time to 5 minutes from now
-      const adjustedStartTime = new Date(Date.now() + 5 * 60 * 1000);
-      const adjustedEndTime = new Date(adjustedStartTime.getTime() + (endTimeISO ? (new Date(endTimeISO).getTime() - new Date(startTimeISO).getTime()) : 60 * 60 * 1000));
-      
-      // Retry with adjusted times
-      const adjustedBody = {
-        ...body,
-        scheduled_start_time: adjustedStartTime.toISOString(),
-        scheduled_end_time: adjustedEndTime.toISOString()
-      };
-      
-      logger.info('Retrying Discord event creation with adjusted time', {
-        adjustedStartTime: adjustedStartTime.toISOString(),
-        adjustedEndTime: adjustedEndTime.toISOString()
-      });
-      
-      let retryRes;
-      let retryData;
-      try {
-        const out = await discordFetch(`${DISCORD_API}/guilds/${guildId}/scheduled-events`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bot ${botToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(adjustedBody),
-        });
-        retryRes = out.res;
-        retryData = out.data;
-      } catch (err) {
-        if (err instanceof DiscordRateLimitError) throw err;
-        throw err;
-      }
-
-      if (!retryRes.ok) {
-        logger.error('Discord scheduled event creation failed even after time adjustment', {
-          status: retryRes.status,
-          data: retryData,
-          guildId,
-          name
-        });
-        throwOnDiscordError(retryRes, retryData);
-      }
-      
-      logger.info('Discord scheduled event created successfully with adjusted time', {
-        eventId: retryData?.id,
-        guildId,
-        name,
-        originalStartTime: startTimeISO,
-        adjustedStartTime: adjustedStartTime.toISOString()
-      });
-      
-      return retryData;
-    }
-    
     logger.error('Discord scheduled event creation failed', {
       status: res.status,
       data,
