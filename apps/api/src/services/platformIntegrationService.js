@@ -205,7 +205,23 @@ export async function handleStreamEnded(user, opts = {}) {
     userId: platformUserId(user),
   });
 
-  await dispatchAssistantStreamEvent(user, 'stream.ended', payload);
+  let enabledEndRules = [];
+  try {
+    enabledEndRules = await AutomationRule.findAll({
+      where: { userId: user.id, enabled: true, triggerType: 'stream.ended' },
+    });
+  } catch (err) {
+    logger.warn('Could not load stream.ended automation rules', { error: err.message, userId: user.id });
+  }
+  const ruleAnnouncesAkoeNet = enabledEndRules
+    .flatMap((rule) => (Array.isArray(rule.actions) ? rule.actions : []))
+    .some((action) => action?.type === 'akoenet.assistant');
+
+  const akoenet = ruleAnnouncesAkoeNet
+    ? { skipped: true, reason: 'handled_by_automation' }
+    : await dispatchAssistantStreamEvent(user, 'stream.ended', payload);
+
   await runAutomationForTrigger(user, 'stream.ended', { payload, title });
   await endActiveDirectorSession(user.id);
+  return { timeline: true, akoenet };
 }

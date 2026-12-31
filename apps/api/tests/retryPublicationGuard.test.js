@@ -97,6 +97,25 @@ describe('retryFailedPublication destination guard', () => {
     expect(enqueuePublication).not.toHaveBeenCalled();
   });
 
+  it('returns 409 and does not enqueue when Discord is not linked', async () => {
+    ContentPlatform.findAll.mockResolvedValue([
+      {
+        id: 14,
+        platform: 'discord',
+        status: CONTENT_PLATFORM_STATUS.FAILED,
+        save: vi.fn(),
+      },
+    ]);
+    Integration.findOne.mockResolvedValue(null);
+    User.findByPk.mockResolvedValue({ id: 7, twitterAccessToken: null, discordAccessToken: null });
+
+    await expect(retryFailedPublication(41, 7)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/discord not linked/i),
+    });
+    expect(enqueuePublication).not.toHaveBeenCalled();
+  });
+
   it('skips a failed destination that already has an external id', async () => {
     ContentPlatform.findAll.mockResolvedValue([
       {

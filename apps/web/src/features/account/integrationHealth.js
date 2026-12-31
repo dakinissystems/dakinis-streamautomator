@@ -28,6 +28,9 @@ export function dashboardIntegrationIssues(accounts, contents = []) {
   if (failedPlatforms(contents).has('youtube') && accounts.youtube !== true) {
     issues.push({ id: 'youtube-unlinked', href: '/settings?tab=platforms' });
   }
+  if (failedPlatforms(contents).has('discord') && accounts.discord !== true) {
+    issues.push({ id: 'discord-unlinked', href: '/settings?tab=platforms' });
+  }
   return issues;
 }
 
@@ -44,5 +47,6 @@ export function frontendRetryBlockReason(platforms, accounts) {
   if (list.includes('twitter') && accounts.twitterTokenMissing) return 'twitter-token';
   if (list.includes('kick') && accounts.kick !== true) return 'kick-unlinked';
   if (list.includes('youtube') && accounts.youtube !== true) return 'youtube-unlinked';
+  if (list.includes('discord') && accounts.discord !== true) return 'discord-unlinked';
   return null;
 }

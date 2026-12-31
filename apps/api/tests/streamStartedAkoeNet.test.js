@@ -33,7 +33,7 @@ vi.mock('../src/utils/publicStreamerShareUrl.js', () => ({
   buildPublicStreamerShareUrl: vi.fn(() => 'https://streamautomator.com/streamer/demo'),
 }));
 
-const { handleStreamStarted, dispatchAssistantStreamEvent } = await import(
+const { handleStreamStarted, handleStreamEnded, dispatchAssistantStreamEvent } = await import(
   '../src/services/platformIntegrationService.js'
 );
 
@@ -100,6 +100,41 @@ describe('stream started AkoeNet notice', () => {
     expect(runAutomationForTrigger).toHaveBeenCalledWith(
       user,
       'stream.started',
+      expect.objectContaining({ title: 'Live' })
+    );
+  });
+
+  it('keeps the Internal AkoeNet dispatch when no end rule announces AkoeNet', async () => {
+    AutomationRule.findAll.mockResolvedValue([]);
+
+    const result = await handleStreamEnded(user, { title: 'Live', platform: 'twitch' });
+
+    expect(assistantCalls()).toHaveLength(1);
+    expect(assistantCalls()[0][1]).toEqual(
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.objectContaining({ type: 'stream.ended' }),
+      })
+    );
+    expect(result.akoenet).toEqual({ ok: true });
+  });
+
+  it('skips the duplicate AkoeNet dispatch when an end rule already has akoenet.assistant', async () => {
+    AutomationRule.findAll.mockResolvedValue([
+      {
+        enabled: true,
+        triggerType: 'stream.ended',
+        actions: [{ type: 'akoenet.assistant', params: { type: 'stream.ended' } }],
+      },
+    ]);
+
+    const result = await handleStreamEnded(user, { title: 'Live', platform: 'twitch' });
+
+    expect(assistantCalls()).toHaveLength(0);
+    expect(result.akoenet).toEqual({ skipped: true, reason: 'handled_by_automation' });
+    expect(runAutomationForTrigger).toHaveBeenCalledWith(
+      user,
+      'stream.ended',
       expect.objectContaining({ title: 'Live' })
     );
   });
