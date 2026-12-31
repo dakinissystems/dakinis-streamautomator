@@ -3,6 +3,7 @@
  */
 
 import { Content } from '../infrastructure/models.js';
+import { applyPlatformPublishResult } from './publicationStatus.js';
 import { User } from '../../users/infrastructure/models.js';
 import { Integration } from '../../integrations/infrastructure/models.js';
 import { Op } from 'sequelize';
@@ -539,6 +540,7 @@ export async function publishContent(content) {
           });
           results[platform] = { success: false, reason: 'discordGuildId required and must be a non-empty string for events', failed: true };
           hasFailures = true;
+          await applyPlatformPublishResult(content, platform, results[platform]);
           continue;
         }
       } else if (!channelId) {
@@ -550,6 +552,7 @@ export async function publishContent(content) {
         });
         results[platform] = { success: false, reason: 'discordChannelId required for non-event content', failed: true };
         hasFailures = true;
+        await applyPlatformPublishResult(content, platform, results[platform]);
         continue;
       }
     }
@@ -580,6 +583,8 @@ export async function publishContent(content) {
       };
       hasFailures = true;
     }
+
+    await applyPlatformPublishResult(content, platform, results[platform]);
   }
 
   const allPlatforms = Object.keys(results);
